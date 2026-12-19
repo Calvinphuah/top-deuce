@@ -21,6 +21,8 @@ export interface GameState {
   turn: number
   lastPlay: Play | null
   passesInRow: number
+  /** Seats that have passed since the last play, in order. Kept after the table clears, until someone plays. */
+  passed: number[]
   firstMove: boolean
   winner: number | null
   log: string[]
@@ -37,6 +39,10 @@ export interface PlayerView {
   others: { seat: number; name: string; cardCount: number }[]
   turn: number
   lastPlay: Play | null
+  /** True until the opening play, which must include the 3 of diamonds. */
+  firstMove: boolean
+  /** Seats that have passed since the last play, in the order they passed. */
+  passed: number[]
   winner: number | null
   scores: number[] | null
   log: string[]
@@ -59,7 +65,17 @@ export function newGame(id: string, seed: number, botLevel: BotLevel): GameState
   const turn = seats.findIndex((seat) =>
     seat.hand.some((card) => cardId(card) === THREE_OF_DIAMONDS),
   )
-  return { id, seats, turn, lastPlay: null, passesInRow: 0, firstMove: true, winner: null, log: [] }
+  return {
+    id,
+    seats,
+    turn,
+    lastPlay: null,
+    passesInRow: 0,
+    passed: [],
+    firstMove: true,
+    winner: null,
+    log: [],
+  }
 }
 
 function checkTurn(state: GameState, seat: number): string | null {
@@ -112,6 +128,7 @@ export function applyMove(state: GameState, seat: number, move: Move): MoveResul
         turn: nextSeat(seat),
         lastPlay: everyoneElsePassed ? null : state.lastPlay,
         passesInRow: everyoneElsePassed ? 0 : passesInRow,
+        passed: [...state.passed, seat],
         log: [...state.log, `${name} passed`],
       },
     }
@@ -132,6 +149,7 @@ export function applyMove(state: GameState, seat: number, move: Move): MoveResul
       turn: hand.length === 0 ? seat : nextSeat(seat),
       lastPlay: { seat, combo: checked.combo },
       passesInRow: 0,
+      passed: [],
       firstMove: false,
       winner: hand.length === 0 ? seat : null,
       log: [...state.log, `${name} played ${checked.combo.cards.map(cardLabel).join(' ')}`],
@@ -157,6 +175,24 @@ export function legalMoves(state: GameState, seat: number): Move[] {
   return state.lastPlay ? [...plays, { type: 'pass' }] : plays
 }
 
+/**
+ * A play to suggest to someone who is stuck: the lowest one that is allowed right now,
+ * or null when they can only pass. Leading, it suggests a single card.
+ */
+export function suggestPlay(
+  hand: Card[],
+  lastPlay: Play | null,
+  firstMove: boolean,
+): CardId[] | null {
+  const size = lastPlay ? lastPlay.combo.size : 1
+  const options = subsets(sortHand(hand), size)
+    .filter((cards) => !firstMove || cards.some((card) => cardId(card) === THREE_OF_DIAMONDS))
+    .flatMap((cards) => classify(cards) ?? [])
+    .filter((combo) => !lastPlay || beats(combo, lastPlay.combo))
+    .sort((a, b) => a.key - b.key)
+  return options[0]?.cards.map(cardId) ?? null
+}
+
 export function scores(state: GameState): number[] {
   return state.seats.map((seat) => {
     const left = seat.hand.length
@@ -177,6 +213,8 @@ export function viewFor(state: GameState, seat: number): PlayerView {
       .filter((other) => other.seat !== seat),
     turn: state.turn,
     lastPlay: state.lastPlay,
+    firstMove: state.firstMove,
+    passed: state.passed,
     winner: state.winner,
     scores: state.winner === null ? null : scores(state),
     log: state.log,

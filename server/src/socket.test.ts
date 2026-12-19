@@ -73,6 +73,7 @@ function riggedGame(hands: string[]): GameState {
     turn: 0,
     lastPlay: null,
     passesInRow: 0,
+    passed: [],
     firstMove: false,
     winner: null,
     log: [],

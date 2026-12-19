@@ -50,11 +50,14 @@ const COUNT_STYLE: TextStyleOptions = {
   fill: 0x5d5770,
 }
 const INITIAL_STYLE: TextStyleOptions = { ...NAME_STYLE, fontSize: 15, fontWeight: '900' }
+const PASS_STYLE: TextStyleOptions = { ...NAME_STYLE, fontSize: 18, fontWeight: '900', fill: CREAM }
 const PILE_LABEL_STYLE: TextStyleOptions = { ...NAME_STYLE, fontSize: 16, fill: 0xf4ecd8 }
 /** The name tag under each bot's cards. The phone one is narrower and shows only the count. */
 const TAG = { x: -22, y: -18, width: 168, height: 36 }
 const COMPACT_TAG = { x: -18, y: -16, width: 106, height: 32 }
 const FLAT = { y: 0, rotation: 0 }
+/** In two rows the front row hides part of the back row, so picked cards rise further. */
+const TWO_ROW_LIFT = 36
 
 export interface TableProps {
   view: PlayerView
@@ -115,6 +118,7 @@ function TableScene({
           name={other.name}
           cardCount={other.cardCount}
           active={view.turn === other.seat && view.winner === null}
+          passed={view.passed.includes(other.seat)}
           position={seatOf(other.seat)}
           compact={compact}
           art={art}
@@ -158,16 +162,29 @@ function opponentPosition(seat: number, width: number, compact: boolean): Point 
   return { x: width - CARD_WIDTH - 110, y: TABLE_HEIGHT / 2 - CARD_HEIGHT + 10 }
 }
 
+/** A stamp across a bot's cards when it has passed. */
+function drawPassBadge(graphics: Graphics) {
+  graphics.clear()
+  graphics
+    .roundRect(-37, -13, 74, 32, 16)
+    .fill(INK)
+    .roundRect(-37, -16, 74, 32, 16)
+    .fill(0xc8252c)
+    .stroke({ width: 2.5, color: INK })
+}
+
 interface OpponentProps {
   name: string
   cardCount: number
   active: boolean
+  /** Has passed since the last play. */
+  passed: boolean
   position: Point
   compact: boolean
   art: DeckArt | null
 }
 
-function Opponent({ name, cardCount, active, position, compact, art }: OpponentProps) {
+function Opponent({ name, cardCount, active, passed, position, compact, art }: OpponentProps) {
   const tag = compact ? COMPACT_TAG : TAG
   const scale = compact ? 0.55 : 0.7
   const step = compact ? 13 : 16
@@ -199,6 +216,12 @@ function Opponent({ name, cardCount, active, position, compact, art }: OpponentP
           <CardBack key={index} x={index * step} y={0} scale={scale} art={art?.back} />
         ))}
       </pixiContainer>
+      {passed && (
+        <pixiContainer x={seatWidth / 2} y={(CARD_HEIGHT * scale) / 2} rotation={-0.1}>
+          <pixiGraphics draw={drawPassBadge} />
+          <pixiText text="Pass" style={PASS_STYLE} anchor={0.5} />
+        </pixiContainer>
+      )}
       <pixiContainer
         x={seatWidth / 2 - (tag.x + tag.width / 2)}
         y={CARD_HEIGHT * scale + 12 - tag.y}
@@ -346,6 +369,7 @@ function Hand({ view, order, selected, onToggle, onMove, width, y, art }: HandPr
             y={position.y + tilt.y}
             rotation={tilt.rotation}
             selected={selected.includes(id)}
+            lift={fanned ? undefined : TWO_ROW_LIFT}
             dragging={isDragged}
             glide
             art={courtArt(art, card.rank)}

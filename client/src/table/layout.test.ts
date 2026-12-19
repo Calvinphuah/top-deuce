@@ -63,6 +63,14 @@ describe('a hand on a phone', () => {
   })
 })
 
+describe('layoutHand on a medium table', () => {
+  it('leaves room at the sides for the fan to tilt without leaving the table', () => {
+    const positions = layoutHand(13, 760)
+    expect(positions[0]!.x).toBeGreaterThanOrEqual(48)
+    expect(positions[12]!.x + CARD_WIDTH).toBeLessThanOrEqual(760 - 48)
+  })
+})
+
 describe('tableMetrics', () => {
   it('uses the roomy layout on a wide table', () => {
     const metrics = tableMetrics(1200, 560, 13)

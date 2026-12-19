@@ -22,12 +22,19 @@ const BRASS = 0xf4ecd8
 const BACK = 0x1f3f8f
 const RADIUS = 9
 /** The corner index is small and tucked in, leaving the middle for pips or a picture, as on a printed deck. */
-const INDEX_X = 12
-const INDEX_SUIT_Y = 40
+const INDEX_X = 13
+const INDEX_SUIT_Y = 37
+const INDEX_SUIT_SIZE = 12
 /** A court card's picture sits in a centred frame. */
 const PICTURE = { x: 23, y: 9, width: 46, height: 112 }
 /** Where the pips of a number card go: three columns, top row to bottom row. */
-const PIPS = { columnGap: 15, top: 22, bottom: CARD_HEIGHT - 22 }
+const PIPS = { columnGap: 18, top: 25, bottom: CARD_HEIGHT - 25 }
+
+/** Pips are bigger than the corner suit, as on a printed deck; crowded cards get slightly smaller ones. */
+function pipSize(count: number): number {
+  if (count <= 3) return 25
+  return count >= 9 ? 18 : 20
+}
 const SELECTED_LIFT = 24
 const FACE_RANKS = new Set([11, 12, 13])
 const GLIDE_MS = 70
@@ -51,7 +58,12 @@ const indexStyle = (fill: number, fontSize: number): TextStyleOptions => ({
   letterSpacing: -1.5,
   fill,
 })
-const INDEX_STYLES = { red: indexStyle(RED, 25), black: indexStyle(BLACK, 25) }
+const INDEX_STYLES = { red: indexStyle(RED, 23), black: indexStyle(BLACK, 23) }
+// "10" is the only two-character index, so it is set tighter to stay clear of the card's edge.
+const TEN_STYLES = {
+  red: { ...indexStyle(RED, 20), letterSpacing: -2.5 },
+  black: { ...indexStyle(BLACK, 20), letterSpacing: -2.5 },
+}
 const FACE_STYLES = { red: rankStyle(RED, 44), black: rankStyle(BLACK, 44) }
 
 const isRed = (card: Card) => card.suit === 'D' || card.suit === 'H'
@@ -88,6 +100,8 @@ interface CardFaceProps {
   y: number
   rotation?: number
   selected?: boolean
+  /** How far a selected card rises. */
+  lift?: number
   dragging?: boolean
   /** Glide to a new spot instead of jumping, for cards in your hand. */
   glide?: boolean
@@ -104,6 +118,7 @@ export function CardFace({
   y,
   rotation = 0,
   selected = false,
+  lift = SELECTED_LIFT,
   dragging = false,
   glide = false,
   art = null,
@@ -113,6 +128,7 @@ export function CardFace({
   const suitColor = isRed(card) ? RED : BLACK
   const interactive = Boolean(handlers.onPointerDown)
   const isFace = FACE_RANKS.has(card.rank)
+  const indexTextStyle = (card.rank === 10 ? TEN_STYLES : INDEX_STYLES)[color]
 
   const draw = useCallback(
     (graphics: Graphics) => {
@@ -138,7 +154,7 @@ export function CardFace({
         drawAce(graphics, card, suitColor)
         return
       }
-      const size = pips.length <= 3 ? 21 : 16
+      const size = pipSize(pips.length)
       for (const pip of pips) {
         const pipX = CARD_WIDTH / 2 + pip.column * PIPS.columnGap
         const pipY = PIPS.top + pip.row * (PIPS.bottom - PIPS.top)
@@ -152,13 +168,13 @@ export function CardFace({
   const drawIndex = useCallback(
     (graphics: Graphics) => {
       graphics.clear()
-      drawSuit(graphics, card.suit, INDEX_X, INDEX_SUIT_Y, 15, suitColor)
+      drawSuit(graphics, card.suit, INDEX_X, INDEX_SUIT_Y, INDEX_SUIT_SIZE, suitColor)
       drawSuit(
         graphics,
         card.suit,
         CARD_WIDTH - INDEX_X,
         CARD_HEIGHT - INDEX_SUIT_Y,
-        15,
+        INDEX_SUIT_SIZE,
         suitColor,
         true,
       )
@@ -168,7 +184,7 @@ export function CardFace({
 
   const target = {
     x: x + CARD_WIDTH / 2,
-    y: y + CARD_HEIGHT - (selected ? SELECTED_LIFT : 0),
+    y: y + CARD_HEIGHT - (selected ? lift : 0),
     rotation,
   }
   // Where the card first appears. After that the tick below moves it, so React never resets it.
@@ -209,14 +225,14 @@ export function CardFace({
       <pixiGraphics draw={drawIndex} />
       <pixiText
         text={rankLabel(card.rank)}
-        style={INDEX_STYLES[color]}
+        style={indexTextStyle}
         x={INDEX_X}
         y={2}
         anchor={{ x: 0.5, y: 0 }}
       />
       <pixiText
         text={rankLabel(card.rank)}
-        style={INDEX_STYLES[color]}
+        style={indexTextStyle}
         x={CARD_WIDTH - INDEX_X}
         y={CARD_HEIGHT - 2}
         anchor={{ x: 0.5, y: 0 }}

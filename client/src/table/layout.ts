@@ -21,6 +21,10 @@ export interface Point {
 /** A phone-sized table: bots sit in one row along the top and the hand may use two rows. */
 export const isCompact = (width: number) => width < COMPACT_BELOW
 
+/**
+ * Room left at each side of the hand. The outer cards of a fan tilt outwards by about 20px,
+ * so the wide margin keeps them inside the table's inner line.
+ */
 const edgeMargin = (width: number) => (isCompact(width) ? 8 : 48)
 
 /** Horizontal distance between neighbouring cards: overlap more when the table is narrow. */

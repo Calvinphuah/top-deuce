@@ -1,6 +1,8 @@
 import { cardId } from '@big-two/shared'
 import { GameScreen } from './GameScreen'
 import { canPlay } from './canPlay'
+import { useGameSounds, useMuted } from './sounds'
+import { useTally } from './tally'
 import { Table } from './table/Table'
 import { useHandOrder, type HandMode } from './table/useHandOrder'
 import { useGame } from './useGame'
@@ -26,6 +28,9 @@ function SortIcon() {
 export function App() {
   const game = useGame()
   const hand = useHandOrder(game.view?.hand ?? [])
+  const sound = useMuted()
+  const tally = useTally(game.view)
+  useGameSounds(game.view, sound.muted)
   useTestHook({
     view: () => game.view,
     handOrder: () => hand.order,
@@ -64,7 +69,9 @@ export function App() {
     <GameScreen
       view={game.view}
       error={game.error}
-      canPlay={canPlay(selectedCards, game.view?.lastPlay ?? null)}
+      canPlay={canPlay(selectedCards, game.view?.lastPlay ?? null, game.view?.firstMove)}
+      muted={sound.muted}
+      totals={tally.rounds > 0 ? tally.totals : null}
       botLevel={game.botLevel}
       table={table}
       handTools={handTools}
@@ -72,6 +79,8 @@ export function App() {
       onNewGame={() => void game.newGame()}
       onPlay={() => void game.play()}
       onPass={() => void game.pass()}
+      onHint={game.hint}
+      onToggleMute={sound.toggleMuted}
     />
   )
 }

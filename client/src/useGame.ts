@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   cardId,
+  suggestPlay,
   type AckResult,
   type BotLevel,
   type CardId,
@@ -9,6 +10,8 @@ import {
 import { REPLY_TIMEOUT_MS, request, socket } from './socket'
 
 const GAME_ID_KEY = 'bigTwo.gameId'
+/** How long an error stays on screen before it clears itself. */
+const ERROR_MS = 3500
 
 const withTimeout = () => socket.timeout(REPLY_TIMEOUT_MS)
 
@@ -45,6 +48,13 @@ export function useGame() {
     }
   }, [])
 
+  // An error is a passing note, not a state: it clears itself after a moment.
+  useEffect(() => {
+    if (!error) return
+    const timer = setTimeout(() => setError(null), ERROR_MS)
+    return () => clearTimeout(timer)
+  }, [error])
+
   // Played cards leave the hand, so keep only selections that are still in it.
   const handIds = view?.hand.map(cardId) ?? []
   const selected = selectedIds.filter((id) => handIds.includes(id))
@@ -58,6 +68,14 @@ export function useGame() {
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((other) => other !== id) : [...current, id],
     )
+  }
+
+  /** Picks the lowest play that is allowed right now, so a stuck player can see one. */
+  function hint() {
+    if (!view) return
+    const cards = suggestPlay(view.hand, view.lastPlay, view.firstMove)
+    if (cards) setSelectedIds(cards)
+    setError(cards ? null : 'Nothing in your hand beats that. Pass.')
   }
 
   async function play() {
@@ -86,6 +104,7 @@ export function useGame() {
     select: setSelectedIds,
     play,
     pass,
+    hint,
     newGame,
   }
 }

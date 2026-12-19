@@ -28,4 +28,9 @@ describe('canPlay', () => {
   it('is false when the hand is a different size from the last play', () => {
     expect(canPlay(cards('15S'), play('7D 7S'))).toBe(false)
   })
+
+  it('needs the 3 of diamonds in the opening play', () => {
+    expect(canPlay(cards('7D'), null, true)).toBe(false)
+    expect(canPlay(cards('3D'), null, true)).toBe(true)
+  })
 })

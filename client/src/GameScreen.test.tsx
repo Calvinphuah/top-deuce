@@ -15,6 +15,8 @@ const view = (overrides: Partial<PlayerView> = {}): PlayerView => ({
   ],
   turn: 0,
   lastPlay: null,
+  firstMove: false,
+  passed: [],
   winner: null,
   scores: null,
   log: [],
@@ -27,12 +29,16 @@ function renderScreen(props: Partial<GameScreenProps> = {}) {
     onPlay: vi.fn(),
     onPass: vi.fn(),
     onBotLevelChange: vi.fn(),
+    onHint: vi.fn(),
+    onToggleMute: vi.fn(),
   }
   render(
     <GameScreen
       view={view()}
       error={null}
       canPlay={false}
+      muted={false}
+      totals={null}
       botLevel="easy"
       table={null}
       handTools={null}
@@ -80,13 +86,53 @@ describe('GameScreen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('You must play when leading')
   })
 
-  it('lists every seat score when the game ends', () => {
-    renderScreen({ view: view({ winner: 2, turn: 2, scores: [-2, -1, 0, -26] }) })
+  it('tells you the opening play needs the 3 of diamonds', () => {
+    renderScreen({ view: view({ firstMove: true }) })
+    expect(screen.getByText('Open with a play that includes 3♦')).toBeInTheDocument()
+  })
+
+  it('offers a hint on your turn', async () => {
+    const { onHint } = renderScreen()
+    await userEvent.click(screen.getByRole('button', { name: 'Hint' }))
+    expect(onHint).toHaveBeenCalledOnce()
+  })
+
+  it("disables the hint on a bot's turn", () => {
+    renderScreen({ view: view({ turn: 1 }) })
+    expect(screen.getByRole('button', { name: 'Hint' })).toBeDisabled()
+  })
+
+  it('turns the sound off and on', async () => {
+    const { onToggleMute } = renderScreen()
+    await userEvent.click(screen.getByRole('button', { name: 'Turn sound off' }))
+    expect(onToggleMute).toHaveBeenCalledOnce()
+  })
+
+  it('opens and closes the rules', async () => {
+    renderScreen()
+    await userEvent.click(screen.getByRole('button', { name: 'Rules' }))
+    expect(screen.getByRole('dialog', { name: 'How to play' })).toHaveTextContent(
+      '2 is the highest',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows cards left, round score and running total for every seat when the game ends', () => {
+    const others = [
+      { seat: 1, name: 'Mei', cardCount: 1 },
+      { seat: 2, name: 'Jun', cardCount: 0 },
+      { seat: 3, name: 'Ling', cardCount: 13 },
+    ]
+    renderScreen({
+      view: view({ winner: 2, turn: 2, scores: [-2, -1, 0, -39], others }),
+      totals: [-7, -1, -4, -39],
+    })
     const result = screen.getByRole('region', { name: 'Result' })
     expect(result).toHaveTextContent('Jun wins!')
     expect(screen.getAllByRole('button', { name: 'Play again' })).toHaveLength(1)
-    expect(result).toHaveTextContent('You-2')
-    expect(result).toHaveTextContent('Ling-26')
+    expect(screen.getByRole('row', { name: 'You 2 -2 -7' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Ling 13 -39 -39' })).toBeInTheDocument()
   })
 
   it('starts a new game at the chosen level', async () => {

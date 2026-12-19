@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { cardId, parseCard } from './cards'
-import { applyMove, legalMoves, newGame, scores, viewFor, type GameState, type Move } from './game'
+import {
+  applyMove,
+  legalMoves,
+  newGame,
+  scores,
+  suggestPlay,
+  viewFor,
+  type GameState,
+  type Move,
+} from './game'
 
 const cards = (ids: string) => (ids ? ids.split(' ').map(parseCard) : [])
 
@@ -17,6 +26,7 @@ function stateWith(hands: string[], overrides: Partial<GameState> = {}): GameSta
     turn: 0,
     lastPlay: null,
     passesInRow: 0,
+    passed: [],
     firstMove: false,
     winner: null,
     log: [],
@@ -176,6 +186,58 @@ describe('viewFor', () => {
     expect(viewFor(stateWith(['3D', '5D', '6D', '7D']), 0).scores).toBeNull()
     const won = mustApply(stateWith(['3D', '5D', '6D', '7D']), 0, play('3D'))
     expect(viewFor(won, 0).scores).toEqual([0, -1, -1, -1])
+  })
+})
+
+describe('viewFor: what the table needs to draw', () => {
+  it('says when the opening play is still to come', () => {
+    expect(viewFor(stateWith(['3D', '5D', '6D', '7D'], { firstMove: true }), 0).firstMove).toBe(
+      true,
+    )
+    expect(viewFor(stateWith(['3D', '5D', '6D', '7D']), 0).firstMove).toBe(false)
+  })
+
+  it('lists the seats that passed on the play now on the table', () => {
+    let state = mustApply(stateWith(['3D 9C', '5D', '6D', '7D 8D']), 0, play('9C'))
+    expect(viewFor(state, 0).passed).toEqual([])
+    state = mustApply(state, 1, pass)
+    state = mustApply(state, 2, pass)
+    expect(viewFor(state, 0).passed).toEqual([1, 2])
+  })
+
+  it('keeps showing who passed after the table clears, until the next play', () => {
+    let state = mustApply(stateWith(['3D 9C', '5D', '6D', '7D 8D']), 0, play('9C'))
+    for (const seat of [1, 2, 3]) state = mustApply(state, seat, pass)
+    expect(viewFor(state, 0).passed).toEqual([1, 2, 3])
+    state = mustApply(state, 0, play('3D'))
+    expect(viewFor(state, 0).passed).toEqual([])
+  })
+})
+
+describe('suggestPlay', () => {
+  const lastPlay = (ids: string) => {
+    const state = mustApply(stateWith([`${ids} 3D`, '5D', '6D', '7D']), 0, play(ids))
+    return state.lastPlay
+  }
+
+  it('picks the lowest card that beats a single', () => {
+    expect(suggestPlay(cards('4C 9D 12S'), lastPlay('8H'), false)).toEqual(['9D'])
+  })
+
+  it('answers a pair with the lowest pair that beats it', () => {
+    expect(suggestPlay(cards('4C 4D 9D 9S 12S'), lastPlay('6C 6H'), false)).toEqual(['9D', '9S'])
+  })
+
+  it('has nothing to suggest when no cards beat the table', () => {
+    expect(suggestPlay(cards('4C 5D'), lastPlay('15S'), false)).toBeNull()
+  })
+
+  it('leads with the lowest single on a clear table', () => {
+    expect(suggestPlay(cards('7C 4D 9S'), null, false)).toEqual(['4D'])
+  })
+
+  it('opens the game with the 3 of diamonds', () => {
+    expect(suggestPlay(cards('3C 3D 9S'), null, true)).toEqual(['3D'])
   })
 })
 

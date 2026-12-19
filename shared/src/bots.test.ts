@@ -19,6 +19,7 @@ function followingSingle(lead: string, hand: string, otherCount = 8): GameState 
     turn: 1,
     lastPlay: { seat: 0, combo: { kind: 'single', cards: cards(lead), size: 1, key: 0 } },
     passesInRow: 0,
+    passed: [],
     firstMove: false,
     winner: null,
     log: [],

@@ -1,7 +1,6 @@
 import { cardId } from '@big-two/shared'
 import { GameScreen } from './GameScreen'
-import { playHint } from './playHint'
-import { TileButton } from './TileButton'
+import { canPlay } from './canPlay'
 import { Table } from './table/Table'
 import { useHandOrder, type HandMode } from './table/useHandOrder'
 import { useGame } from './useGame'
@@ -9,9 +8,18 @@ import { useTestHook } from './testHook'
 
 /** What the Sort tile says the hand is ordered by right now. */
 const SORT_LABELS: Record<HandMode, string> = {
-  number: 'by rank',
-  suit: 'by suit',
-  mine: 'my order',
+  number: 'By rank',
+  suit: 'By suit',
+  mine: 'My order',
+}
+
+/** Two arrows, up and down: the usual sign for "change the order". */
+function SortIcon() {
+  return (
+    <svg className="sort-icon" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M6 16V4m0 0L2.5 7.5M6 4l3.5 3.5M14 4v12m0 0l-3.5-3.5M14 16l3.5-3.5" />
+    </svg>
+  )
 }
 
 /** Wires the live game into the screen. */
@@ -36,15 +44,16 @@ export function App() {
   )
 
   const handTools = (
-    <TileButton
-      label="Sort"
-      glyph="排"
-      hint={SORT_LABELS[hand.mode]}
-      tone="rosewood"
+    <button
+      className="tile tile-cream tile-large sort"
       data-cy="sort"
       data-mode={hand.mode}
+      aria-label={`Sort: ${SORT_LABELS[hand.mode]}`}
       onClick={hand.cycleSort}
-    />
+    >
+      <SortIcon />
+      <span className="tile-label">{SORT_LABELS[hand.mode]}</span>
+    </button>
   )
 
   const selectedCards = (game.view?.hand ?? []).filter((card) =>
@@ -55,8 +64,7 @@ export function App() {
     <GameScreen
       view={game.view}
       error={game.error}
-      selectedCount={game.selected.length}
-      playHint={playHint(selectedCards)}
+      canPlay={canPlay(selectedCards, game.view?.lastPlay ?? null)}
       botLevel={game.botLevel}
       table={table}
       handTools={handTools}

@@ -32,8 +32,7 @@ function renderScreen(props: Partial<GameScreenProps> = {}) {
     <GameScreen
       view={view()}
       error={null}
-      selectedCount={0}
-      playHint="pick cards"
+      canPlay={false}
       botLevel="easy"
       table={null}
       handTools={null}
@@ -47,30 +46,25 @@ function renderScreen(props: Partial<GameScreenProps> = {}) {
 describe('GameScreen', () => {
   it('invites you to deal a game when there is none', async () => {
     const { onNewGame } = renderScreen({ view: null })
-    expect(screen.getByRole('heading', { name: 'Big Two' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Top Deuce' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Deal the cards' }))
     expect(onNewGame).toHaveBeenCalledOnce()
   })
 
-  it('disables Play until a card is selected', () => {
-    renderScreen({ selectedCount: 0 })
+  it('disables Play until your picked cards can be played', () => {
+    renderScreen({ canPlay: false })
     expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled()
   })
 
-  it('shows what your selection makes on the Play button', () => {
-    renderScreen({ selectedCount: 2, playHint: 'pair' })
-    expect(screen.getByRole('button', { name: 'Play' })).toHaveAccessibleDescription('pair')
-  })
-
   it('plays the selected cards on your turn', async () => {
-    const { onPlay } = renderScreen({ selectedCount: 1 })
+    const { onPlay } = renderScreen({ canPlay: true })
     await userEvent.click(screen.getByRole('button', { name: 'Play' }))
     expect(onPlay).toHaveBeenCalledOnce()
   })
 
   it("names whose turn it is and disables both buttons on a bot's turn", () => {
-    renderScreen({ view: view({ turn: 1 }), selectedCount: 1 })
+    renderScreen({ view: view({ turn: 1 }), canPlay: true })
     expect(screen.getByText("Mei's turn")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Pass' })).toBeDisabled()
@@ -97,7 +91,7 @@ describe('GameScreen', () => {
 
   it('starts a new game at the chosen level', async () => {
     const { onNewGame, onBotLevelChange } = renderScreen()
-    await userEvent.selectOptions(screen.getByLabelText('Bots'), 'normal')
+    await userEvent.click(screen.getByRole('radio', { name: 'Normal' }))
     expect(onBotLevelChange).toHaveBeenCalledWith('normal')
     await userEvent.click(screen.getByRole('button', { name: 'New game' }))
     expect(onNewGame).toHaveBeenCalledOnce()

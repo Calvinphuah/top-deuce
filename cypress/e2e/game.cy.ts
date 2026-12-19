@@ -12,7 +12,7 @@ function startSeededGame() {
   cy.get('[data-cy="turn-label"]').should('have.text', 'Your turn')
 }
 
-describe('Big Two', () => {
+describe('Top Deuce', () => {
   beforeEach(startSeededGame)
 
   it('deals you 13 cards and draws the table', () => {

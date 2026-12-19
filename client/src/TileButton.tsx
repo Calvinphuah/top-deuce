@@ -2,24 +2,18 @@ import { useId, type ButtonHTMLAttributes } from 'react'
 
 interface TileButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string
-  /** The Chinese character engraved on the tile. Decoration only: screen readers skip it. */
-  glyph?: string
   /** A small second line, read out as the button's description. */
   hint?: string
-  tone?: 'ivory' | 'jade' | 'rosewood'
-  size?: 'large' | 'medium' | 'small'
+  tone?: 'cream' | 'blue' | 'red'
+  size?: 'large' | 'small'
 }
 
-/**
- * A button shaped like a game tile. Three layers (shadow, edge, face) let the face
- * travel down onto the edge when pressed, so it feels like a real piece.
- */
+/** The game's button: a flat, ink-outlined piece that sits on a hard shadow and sinks when pressed. */
 export function TileButton({
   label,
-  glyph,
   hint,
-  tone = 'ivory',
-  size = 'medium',
+  tone = 'cream',
+  size = 'large',
   className = '',
   ...button
 }: TileButtonProps) {
@@ -32,23 +26,12 @@ export function TileButton({
       aria-label={label}
       aria-describedby={hint ? hintId : undefined}
     >
-      <span className="tile-shadow" />
-      <span className="tile-edge" />
-      <span className="tile-face">
-        {glyph && (
-          <span className="tile-glyph" aria-hidden="true" lang="zh-HK">
-            {glyph}
-          </span>
-        )}
-        <span className="tile-text">
-          <span className="tile-label">{label}</span>
-          {hint && (
-            <span className="tile-hint" id={hintId}>
-              {hint}
-            </span>
-          )}
+      <span className="tile-label">{label}</span>
+      {hint && (
+        <span className="tile-hint" id={hintId}>
+          {hint}
         </span>
-      </span>
+      )}
     </button>
   )
 }

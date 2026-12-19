@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_WIDTH, dropIndex, fanTilt, layoutHand } from './layout'
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  dropIndex,
+  fanTilt,
+  handRows,
+  layoutHand,
+  tableMetrics,
+} from './layout'
 
 describe('layoutHand', () => {
   it('fits 13 cards inside a narrow table', () => {
@@ -28,12 +36,60 @@ describe('layoutHand', () => {
   })
 })
 
+describe('a hand on a phone', () => {
+  const PHONE = 350
+
+  it('keeps one row while the cards still fit', () => {
+    expect(handRows(13, 900)).toBe(1)
+    expect(handRows(6, PHONE)).toBe(1)
+  })
+
+  it('splits a full hand into two rows on a narrow table', () => {
+    expect(handRows(13, PHONE)).toBe(2)
+    const positions = layoutHand(13, PHONE)
+    const top = positions.filter((position) => position.y === 0)
+    const bottom = positions.filter((position) => position.y > 0)
+    expect(top).toHaveLength(7)
+    expect(bottom).toHaveLength(6)
+  })
+
+  it('keeps every card inside the table with room to read its corner', () => {
+    const positions = layoutHand(13, PHONE)
+    for (const { x } of positions) {
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x + CARD_WIDTH).toBeLessThanOrEqual(PHONE)
+    }
+    expect(positions[1]!.x - positions[0]!.x).toBeGreaterThanOrEqual(34)
+  })
+})
+
+describe('tableMetrics', () => {
+  it('uses the roomy layout on a wide table', () => {
+    const metrics = tableMetrics(1200, 560, 13)
+    expect(metrics.compact).toBe(false)
+    expect(metrics.handY + CARD_HEIGHT).toBeLessThan(560)
+  })
+
+  it('fits both hand rows inside a short phone table', () => {
+    const metrics = tableMetrics(350, 460, 13)
+    expect(metrics.compact).toBe(true)
+    expect(metrics.handY + metrics.handHeight).toBeLessThanOrEqual(460)
+    expect(metrics.pileY).toBeLessThan(metrics.handY)
+  })
+})
+
 describe('dropIndex', () => {
   it('picks the slot nearest to where a card is dropped', () => {
     const positions = layoutHand(5, 900)
-    expect(dropIndex(positions[3]!.x + 2, 5, 900)).toBe(3)
-    expect(dropIndex(-50, 5, 900)).toBe(0)
-    expect(dropIndex(5000, 5, 900)).toBe(4)
+    expect(dropIndex({ x: positions[3]!.x + 2, y: 0 }, 5, 900)).toBe(3)
+    expect(dropIndex({ x: -50, y: 0 }, 5, 900)).toBe(0)
+    expect(dropIndex({ x: 5000, y: 0 }, 5, 900)).toBe(4)
+  })
+
+  it('tells the two rows apart on a phone', () => {
+    const positions = layoutHand(13, 350)
+    expect(dropIndex(positions[2]!, 13, 350)).toBe(2)
+    expect(dropIndex(positions[9]!, 13, 350)).toBe(9)
   })
 })
 

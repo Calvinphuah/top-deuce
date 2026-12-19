@@ -3,6 +3,7 @@ import { Application, extend, useTick } from '@pixi/react'
 import {
   Container,
   Graphics,
+  Sprite,
   Text,
   type FederatedPointerEvent,
   type TextStyleOptions,
@@ -10,36 +11,50 @@ import {
 } from 'pixi.js'
 import { cardId, type CardId, type Play, type PlayerView } from '@big-two/shared'
 import { CardBack, CardFace } from './CardSprite'
+import { courtArt, useDeckArt, type DeckArt } from './decks'
 import { beginDrag, finishDrag, followDrag, type DragState } from './drag'
-import { CARD_HEIGHT, CARD_WIDTH, fanTilt, layoutHand } from './layout'
-import { useElementWidth } from './useElementWidth'
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  fanTilt,
+  handRows,
+  isCompact,
+  layoutHand,
+  tableMetrics,
+  type Point,
+} from './layout'
+import { pileJitter, playKey, usePile } from './pile'
+import { useElementSize } from './useElementSize'
 
-extend({ Container, Graphics, Text })
+extend({ Container, Graphics, Sprite, Text })
 
 const TABLE_HEIGHT = 560
-const HAND_Y = TABLE_HEIGHT - CARD_HEIGHT - 50
-const PILE_Y = TABLE_HEIGHT / 2 - CARD_HEIGHT / 2 - 20
+/** A phone table fills the space it is given, but never gets too short to hold two rows of cards. */
+const COMPACT_MIN_HEIGHT = 430
 const PILE_MAX_WIDTH = 520
 const SLIDE_IN_MS = 250
 
+const INK = 0x1c1a2e
+const CREAM = 0xfbf6e6
+const MUSTARD = 0xe9b62a
 const NAME_STYLE: TextStyleOptions = {
   fontFamily: "'Alegreya Sans', sans-serif",
-  fontSize: 13,
+  fontSize: 17,
+  fontWeight: '800',
+  fill: INK,
+}
+const COUNT_STYLE: TextStyleOptions = {
+  ...NAME_STYLE,
+  fontSize: 15,
   fontWeight: '700',
-  letterSpacing: 1.5,
-  fill: '#f1e2c4',
+  fill: 0x5d5770,
 }
-const ACTIVE_NAME_STYLE: TextStyleOptions = { ...NAME_STYLE, fill: '#ffd46b' }
-const COUNT_STYLE: TextStyleOptions = { ...NAME_STYLE, fill: '#d9b06a' }
-const PORTRAIT_STYLE: TextStyleOptions = {
-  fontFamily: "'Noto Serif TC', 'Songti TC', serif",
-  fontSize: 22,
-  fontWeight: '900',
-  fill: '#7a1218',
-}
-/** Each bot's name in Chinese, shown on its portrait plate. */
-const PORTRAITS: Record<string, string> = { Mei: '美', Jun: '俊', Ling: '玲' }
-const PORTRAIT_RADIUS = 23
+const INITIAL_STYLE: TextStyleOptions = { ...NAME_STYLE, fontSize: 15, fontWeight: '900' }
+const PILE_LABEL_STYLE: TextStyleOptions = { ...NAME_STYLE, fontSize: 16, fill: 0xf4ecd8 }
+/** The name tag under each bot's cards. The phone one is narrower and shows only the count. */
+const TAG = { x: -22, y: -18, width: 168, height: 36 }
+const COMPACT_TAG = { x: -18, y: -16, width: 106, height: 32 }
+const FLAT = { y: 0, rotation: 0 }
 
 export interface TableProps {
   view: PlayerView
@@ -53,12 +68,25 @@ export interface TableProps {
 /** The PixiJS canvas: bots around the edge, the last play in the middle, your hand at the bottom. */
 export function Table(props: TableProps) {
   const parentRef = useRef<HTMLDivElement>(null)
-  const width = useElementWidth(parentRef)
+  const size = useElementSize(parentRef)
+  const art = useDeckArt()
+  const compact = isCompact(size.width)
+  const height = compact ? Math.max(size.height, COMPACT_MIN_HEIGHT) : TABLE_HEIGHT
 
   return (
-    <div ref={parentRef} style={{ width: '100%', height: TABLE_HEIGHT }} data-cy="table">
-      <Application resizeTo={parentRef} backgroundAlpha={0} antialias>
-        {width > 0 && <TableScene {...props} width={width} />}
+    <div
+      ref={parentRef}
+      style={{ width: '100%', height: compact ? '100%' : TABLE_HEIGHT }}
+      data-cy="table"
+    >
+      <Application
+        resizeTo={parentRef}
+        backgroundAlpha={0}
+        antialias
+        autoDensity
+        resolution={window.devicePixelRatio}
+      >
+        {size.width > 0 && <TableScene {...props} art={art} width={size.width} height={height} />}
       </Application>
     </div>
   )
@@ -70,9 +98,14 @@ function TableScene({
   selected,
   onToggle,
   onMove,
+  art,
   width,
-}: TableProps & { width: number }) {
+  height,
+}: TableProps & { art: DeckArt | null; width: number; height: number }) {
   const nameOf = (seat: number) => view.others.find((other) => other.seat === seat)?.name ?? 'You'
+  const pile = usePile(view.gameId, view.lastPlay)
+  const { compact, handY, pileY } = tableMetrics(width, height, order.length)
+  const seatOf = (seat: number) => opponentPosition(seat, width, compact)
 
   return (
     <pixiContainer>
@@ -82,22 +115,22 @@ function TableScene({
           name={other.name}
           cardCount={other.cardCount}
           active={view.turn === other.seat && view.winner === null}
-          position={opponentPosition(other.seat, width)}
+          position={seatOf(other.seat)}
+          compact={compact}
+          art={art}
         />
       ))}
-      {view.lastPlay && (
+      {pile.map((play, index) => (
         <PlayedPile
-          key={`${view.lastPlay.seat}:${view.lastPlay.combo.cards.map(cardId).join(',')}`}
-          play={view.lastPlay}
-          label={nameOf(view.lastPlay.seat)}
-          from={
-            view.lastPlay.seat === view.seat
-              ? { x: width / 2, y: HAND_Y }
-              : opponentPosition(view.lastPlay.seat, width)
-          }
+          key={playKey(play)}
+          play={play}
+          label={index === pile.length - 1 ? nameOf(play.seat) : null}
+          from={play.seat === view.seat ? { x: width / 2, y: handY } : seatOf(play.seat)}
           width={width}
+          y={pileY}
+          art={art}
         />
-      )}
+      ))}
       <Hand
         view={view}
         order={order}
@@ -105,15 +138,23 @@ function TableScene({
         onToggle={onToggle}
         onMove={onMove}
         width={width}
+        y={handY}
+        art={art}
       />
     </pixiContainer>
   )
 }
 
-/** Bots sit left (seat 1), top (seat 2) and right (seat 3). */
-function opponentPosition(seat: number, width: number) {
+/** Bots sit left (seat 1), top (seat 2) and right (seat 3). On a phone they share one row along the top. */
+function opponentPosition(seat: number, width: number, compact: boolean): Point {
+  if (compact) {
+    const seatWidth = COMPACT_TAG.width
+    if (seat === 1) return { x: 10, y: 14 }
+    if (seat === 2) return { x: (width - seatWidth) / 2, y: 14 }
+    return { x: width - seatWidth - 10, y: 14 }
+  }
   if (seat === 1) return { x: 70, y: TABLE_HEIGHT / 2 - CARD_HEIGHT + 10 }
-  if (seat === 2) return { x: width / 2 - CARD_WIDTH / 2, y: 40 }
+  if (seat === 2) return { x: width / 2 - CARD_WIDTH / 2, y: 26 }
   return { x: width - CARD_WIDTH - 110, y: TABLE_HEIGHT / 2 - CARD_HEIGHT + 10 }
 }
 
@@ -121,49 +162,56 @@ interface OpponentProps {
   name: string
   cardCount: number
   active: boolean
-  position: { x: number; y: number }
+  position: Point
+  compact: boolean
+  art: DeckArt | null
 }
 
-function Opponent({ name, cardCount, active, position }: OpponentProps) {
-  const stack = Math.min(cardCount, 5)
-  const drawPlate = useCallback(
+function Opponent({ name, cardCount, active, position, compact, art }: OpponentProps) {
+  const tag = compact ? COMPACT_TAG : TAG
+  const scale = compact ? 0.55 : 0.7
+  const step = compact ? 13 : 16
+  const stack = Math.min(cardCount, compact ? 3 : 5)
+  const stackWidth = (stack - 1) * step + CARD_WIDTH * scale
+  // On a phone the seat is as wide as its tag; otherwise the tag centres under the cards.
+  const seatWidth = compact ? tag.width : stackWidth
+  // The tag turns mustard when it is this bot's turn.
+  const drawTag = useCallback(
     (graphics: Graphics) => {
       graphics.clear()
-      if (active) graphics.circle(0, 0, PORTRAIT_RADIUS + 10).fill({ color: 0xffc85a, alpha: 0.25 })
       graphics
-        .circle(0, 3, PORTRAIT_RADIUS + 4)
-        .fill({ color: 0x000000, alpha: 0.4 })
-        .circle(0, 0, PORTRAIT_RADIUS + 4)
-        .fill(active ? 0xffd46b : 0xc08d43)
-        .circle(0, 0, PORTRAIT_RADIUS + 2)
-        .fill(0x1c0809)
-        .circle(0, 0, PORTRAIT_RADIUS)
-        .fill(0xf1dcae)
+        .roundRect(tag.x, tag.y + 3, tag.width, tag.height, tag.height / 2)
+        .fill(INK)
+        .roundRect(tag.x, tag.y, tag.width, tag.height, tag.height / 2)
+        .fill(active ? MUSTARD : CREAM)
+        .stroke({ width: 2.5, color: INK })
+        .circle(0, 0, tag.height / 2 - 5)
+        .fill(active ? CREAM : MUSTARD)
+        .stroke({ width: 2, color: INK })
     },
-    [active],
+    [active, tag],
   )
 
   return (
     <pixiContainer x={position.x} y={position.y}>
-      {Array.from({ length: stack }, (_, index) => (
-        <CardBack
-          key={index}
-          x={index * 9}
-          y={0}
-          scale={0.7}
-          rotation={(index - stack / 2) * 0.04}
-        />
-      ))}
-      <pixiContainer x={-6} y={CARD_HEIGHT * 0.7 + 34}>
-        <pixiGraphics draw={drawPlate} />
-        <pixiText text={PORTRAITS[name] ?? name[0] ?? '?'} style={PORTRAIT_STYLE} anchor={0.5} />
+      <pixiContainer x={(seatWidth - stackWidth) / 2}>
+        {Array.from({ length: stack }, (_, index) => (
+          <CardBack key={index} x={index * step} y={0} scale={scale} art={art?.back} />
+        ))}
+      </pixiContainer>
+      <pixiContainer
+        x={seatWidth / 2 - (tag.x + tag.width / 2)}
+        y={CARD_HEIGHT * scale + 12 - tag.y}
+      >
+        <pixiGraphics draw={drawTag} />
+        <pixiText text={name[0] ?? '?'} style={INITIAL_STYLE} anchor={0.5} />
+        <pixiText text={name} style={NAME_STYLE} x={tag.height / 2 + 2} anchor={{ x: 0, y: 0.5 }} />
         <pixiText
-          text={name.toUpperCase()}
-          style={active ? ACTIVE_NAME_STYLE : NAME_STYLE}
-          x={PORTRAIT_RADIUS + 12}
-          y={-9}
+          text={compact ? String(cardCount) : `${cardCount} cards`}
+          style={COUNT_STYLE}
+          x={tag.x + tag.width - 13}
+          anchor={{ x: 1, y: 0.5 }}
         />
-        <pixiText text={`${cardCount} cards`} style={COUNT_STYLE} x={PORTRAIT_RADIUS + 12} y={8} />
       </pixiContainer>
     </pixiContainer>
   )
@@ -171,22 +219,30 @@ function Opponent({ name, cardCount, active, position }: OpponentProps) {
 
 interface PlayedPileProps {
   play: Play
-  label: string
-  from: { x: number; y: number }
+  /** Who played it, shown only under the top play. */
+  label: string | null
+  from: Point
   width: number
+  /** Top of the pile. */
+  y: number
+  art: DeckArt | null
 }
 
-/** The last play, sliding in from the player who made it. Remounts per play via its key. */
-function PlayedPile({ play, label, from, width }: PlayedPileProps) {
+/**
+ * One play on the pile. It slides in from the player who made it, then lands with a small
+ * fixed nudge and turn so plays stack like cards tossed on a table. Remounts per play via its key.
+ */
+function PlayedPile({ play, label, from, width, y, art }: PlayedPileProps) {
   const pileWidth = Math.min(width, PILE_MAX_WIDTH)
   const positions = layoutHand(play.combo.cards.length, pileWidth)
-  const target = { x: (width - pileWidth) / 2, y: PILE_Y }
+  const jitter = pileJitter(playKey(play))
+  const centre = { x: width / 2 + jitter.x, y: y + CARD_HEIGHT / 2 + jitter.y }
   // Fixed when the play arrives, so a window resize can't restart or misplace the slide.
-  const [startOffset] = useState(() => ({ x: from.x - target.x, y: from.y - target.y }))
+  const [startOffset] = useState(() => ({ x: from.x - centre.x, y: from.y - centre.y }))
   const slideRef = useRef<Container>(null)
   const elapsed = useRef(0)
 
-  // Moves the inner container directly instead of setting state, so React doesn't re-render every frame.
+  // Moves the container directly instead of setting state, so React doesn't re-render every frame.
   const slideIn = useCallback(
     (ticker: Ticker) => {
       const slide = slideRef.current
@@ -200,17 +256,27 @@ function PlayedPile({ play, label, from, width }: PlayedPileProps) {
   useTick(slideIn)
 
   return (
-    <pixiContainer x={target.x} y={target.y}>
+    <pixiContainer x={centre.x} y={centre.y}>
       <pixiContainer ref={slideRef} x={startOffset.x} y={startOffset.y}>
-        {play.combo.cards.map((card, index) => (
-          <CardFace key={cardId(card)} card={card} x={positions[index]!.x} y={0} />
-        ))}
-        <pixiText
-          text={label.toUpperCase()}
-          style={COUNT_STYLE}
-          x={positions[0]!.x}
-          y={CARD_HEIGHT + 12}
-        />
+        <pixiContainer rotation={jitter.rotation} pivot={{ x: pileWidth / 2, y: CARD_HEIGHT / 2 }}>
+          {play.combo.cards.map((card, index) => (
+            <CardFace
+              key={cardId(card)}
+              card={card}
+              x={positions[index]!.x}
+              y={0}
+              art={courtArt(art, card.rank)}
+            />
+          ))}
+        </pixiContainer>
+        {label && (
+          <pixiText
+            text={`${label} played`}
+            style={PILE_LABEL_STYLE}
+            anchor={{ x: 0.5, y: 0 }}
+            y={CARD_HEIGHT / 2 + 14 - jitter.y}
+          />
+        )}
       </pixiContainer>
     </pixiContainer>
   )
@@ -223,26 +289,31 @@ interface HandProps {
   onToggle: (id: CardId) => void
   onMove: (from: number, to: number) => void
   width: number
+  /** Top of the hand. */
+  y: number
+  art: DeckArt | null
 }
 
 /** Your cards. A short press selects a card; pressing and moving drags it to a new spot. */
-function Hand({ view, order, selected, onToggle, onMove, width }: HandProps) {
+function Hand({ view, order, selected, onToggle, onMove, width, y, art }: HandProps) {
   // The ref holds the live drag for the pointer handlers; state holds only what is drawn.
   const drag = useRef<DragState | null>(null)
-  const [dragged, setDragged] = useState<{ id: CardId; x: number } | null>(null)
+  const [dragged, setDragged] = useState<{ id: CardId; x: number; y: number } | null>(null)
   const positions = layoutHand(order.length, width)
+  // Two rows on a phone lie flat; a single row fans out like a held hand.
+  const fanned = handRows(order.length, width) === 1
   const cardsById = new Map(view.hand.map((card) => [cardId(card), card]))
 
   function press(id: CardId, index: number, event: FederatedPointerEvent) {
-    drag.current = beginDrag(id, index, event.global.x, positions[index]!.x)
+    drag.current = beginDrag(id, index, event.global, positions[index]!)
   }
 
   function followPointer(event: FederatedPointerEvent) {
     if (!drag.current) return
-    const next = followDrag(drag.current, event.global.x)
+    const next = followDrag(drag.current, event.global)
     if (next === drag.current) return
     drag.current = next
-    setDragged({ id: next.id, x: next.x })
+    setDragged({ id: next.id, x: next.x, y: next.y })
   }
 
   function release() {
@@ -259,23 +330,25 @@ function Hand({ view, order, selected, onToggle, onMove, width }: HandProps) {
   const drawOrder = dragged ? [...order.filter((id) => id !== dragged.id), dragged.id] : order
 
   return (
-    <pixiContainer y={HAND_Y} eventMode="static" onGlobalPointerMove={followPointer}>
+    <pixiContainer y={y} eventMode="static" onGlobalPointerMove={followPointer}>
       {drawOrder.map((id) => {
         const card = cardsById.get(id)
         const index = order.indexOf(id)
         if (!card) return null
         const isDragged = dragged?.id === id
-        const tilt = isDragged ? { y: 0, rotation: 0 } : fanTilt(index, order.length)
+        const tilt = isDragged || !fanned ? FLAT : fanTilt(index, order.length)
+        const position = isDragged ? dragged : positions[index]!
         return (
           <CardFace
             key={id}
             card={card}
-            x={isDragged ? dragged.x : positions[index]!.x}
-            y={tilt.y}
+            x={position.x}
+            y={position.y + tilt.y}
             rotation={tilt.rotation}
             selected={selected.includes(id)}
             dragging={isDragged}
             glide
+            art={courtArt(art, card.rank)}
             onPointerDown={(event) => press(id, index, event)}
             onPointerUp={release}
           />

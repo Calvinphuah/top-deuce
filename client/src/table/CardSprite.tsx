@@ -10,6 +10,7 @@ import type {
 } from 'pixi.js'
 import { rankLabel, type Card } from '@big-two/shared'
 import { CARD_HEIGHT, CARD_WIDTH } from './layout'
+import { pipLayout } from './pips'
 import { drawSuit } from './suits'
 
 const EDGE = 0x1c1a2e
@@ -20,10 +21,13 @@ const PICKED = 0xe9b62a
 const BRASS = 0xf4ecd8
 const BACK = 0x1f3f8f
 const RADIUS = 9
-const INDEX_X = 20
-/** A court card's picture sits dead centre; the corner index is a small label laid over it. */
-const PICTURE = { x: 14, y: 8, width: 64, height: 113 }
-const INDEX_LABEL = { x: 3, y: 3, width: 33, height: 62 }
+/** The corner index is small and tucked in, leaving the middle for pips or a picture, as on a printed deck. */
+const INDEX_X = 12
+const INDEX_SUIT_Y = 40
+/** A court card's picture sits in a centred frame. */
+const PICTURE = { x: 23, y: 9, width: 46, height: 112 }
+/** Where the pips of a number card go: three columns, top row to bottom row. */
+const PIPS = { columnGap: 15, top: 22, bottom: CARD_HEIGHT - 22 }
 const SELECTED_LIFT = 24
 const FACE_RANKS = new Set([11, 12, 13])
 const GLIDE_MS = 70
@@ -39,18 +43,32 @@ const rankStyle = (fill: number, fontSize: number): TextStyleOptions => ({
   fontSize,
   fill,
 })
-// The corner index is what you read in a fanned hand, so it is big, heavy and plain.
-const indexStyle = (fill: number): TextStyleOptions => ({
+// The corner index is what you read in a fanned hand, so it is heavy and plain.
+const indexStyle = (fill: number, fontSize: number): TextStyleOptions => ({
   fontFamily: "'Alegreya Sans', sans-serif",
   fontWeight: '800',
-  fontSize: 32,
+  fontSize,
   letterSpacing: -1.5,
   fill,
 })
-const CORNER_STYLES = { red: indexStyle(RED), black: indexStyle(BLACK) }
+const INDEX_STYLES = { red: indexStyle(RED, 25), black: indexStyle(BLACK, 25) }
 const FACE_STYLES = { red: rankStyle(RED, 44), black: rankStyle(BLACK, 44) }
 
 const isRed = (card: Card) => card.suit === 'D' || card.suit === 'H'
+
+/** An ace shows one large suit. The ace of spades is the deck's showpiece, so it gets an engraved look. */
+function drawAce(graphics: Graphics, card: Card, color: number) {
+  const cx = CARD_WIDTH / 2
+  const cy = CARD_HEIGHT / 2
+  if (card.suit !== 'S') {
+    drawSuit(graphics, card.suit, cx, cy, 46, color)
+    return
+  }
+  drawSuit(graphics, 'S', cx, cy, 70, color)
+  drawSuit(graphics, 'S', cx, cy - 3, 50, FACE)
+  drawSuit(graphics, 'S', cx, cy - 3, 43, color)
+  drawSuit(graphics, 'D', cx, cy - 6, 15, FACE)
+}
 
 /** A soft contact shadow, then the card body with its ink outline. */
 function drawBody(graphics: Graphics, fill: number, outline: { width: number; color: number }) {
@@ -110,31 +128,42 @@ export function CardFace({
       if (isFace) {
         // Court cards get a framed panel instead of a big pip.
         graphics
-          .roundRect(38, 26, CARD_WIDTH - 76 + 22, CARD_HEIGHT - 52, 6)
+          .roundRect(24, 16, CARD_WIDTH - 48, CARD_HEIGHT - 32, 6)
           .fill(0xf6ead0)
           .stroke({ width: 1.5, color: BRASS })
-      } else {
-        drawSuit(graphics, card.suit, CARD_WIDTH / 2, CARD_HEIGHT / 2, 34, suitColor)
+        return
+      }
+      const pips = pipLayout(card.rank)
+      if (pips.length === 1) {
+        drawAce(graphics, card, suitColor)
+        return
+      }
+      const size = pips.length <= 3 ? 21 : 16
+      for (const pip of pips) {
+        const pipX = CARD_WIDTH / 2 + pip.column * PIPS.columnGap
+        const pipY = PIPS.top + pip.row * (PIPS.bottom - PIPS.top)
+        drawSuit(graphics, card.suit, pipX, pipY, size, suitColor, pip.flipped)
       }
     },
-    [art, card.suit, isFace, selected, suitColor],
+    [art, card, isFace, selected, suitColor],
   )
 
-  // Drawn above the picture, so the corner suit (and its label on a court card) is never covered.
+  // The corner suits, drawn above a court card's picture.
   const drawIndex = useCallback(
     (graphics: Graphics) => {
       graphics.clear()
-      if (art) {
-        graphics
-          .roundRect(INDEX_LABEL.x, INDEX_LABEL.y, INDEX_LABEL.width, INDEX_LABEL.height, 6)
-          .fill(FACE)
-          .stroke({ width: 1, color: EDGE })
-      } else {
-        drawSuit(graphics, card.suit, CARD_WIDTH - INDEX_X, CARD_HEIGHT - 50, 20, suitColor)
-      }
-      drawSuit(graphics, card.suit, INDEX_X, 50, 20, suitColor)
+      drawSuit(graphics, card.suit, INDEX_X, INDEX_SUIT_Y, 15, suitColor)
+      drawSuit(
+        graphics,
+        card.suit,
+        CARD_WIDTH - INDEX_X,
+        CARD_HEIGHT - INDEX_SUIT_Y,
+        15,
+        suitColor,
+        true,
+      )
     },
-    [art, card.suit, suitColor],
+    [card.suit, suitColor],
   )
 
   const target = {
@@ -180,26 +209,24 @@ export function CardFace({
       <pixiGraphics draw={drawIndex} />
       <pixiText
         text={rankLabel(card.rank)}
-        style={CORNER_STYLES[color]}
+        style={INDEX_STYLES[color]}
         x={INDEX_X}
         y={2}
         anchor={{ x: 0.5, y: 0 }}
       />
-      {!art && (
-        <pixiText
-          text={rankLabel(card.rank)}
-          style={CORNER_STYLES[color]}
-          x={CARD_WIDTH - INDEX_X}
-          y={CARD_HEIGHT - 2}
-          anchor={{ x: 0.5, y: 0 }}
-          rotation={Math.PI}
-        />
-      )}
+      <pixiText
+        text={rankLabel(card.rank)}
+        style={INDEX_STYLES[color]}
+        x={CARD_WIDTH - INDEX_X}
+        y={CARD_HEIGHT - 2}
+        anchor={{ x: 0.5, y: 0 }}
+        rotation={Math.PI}
+      />
       {isFace && !art && (
         <pixiText
           text={rankLabel(card.rank)}
           style={FACE_STYLES[color]}
-          x={CARD_WIDTH / 2 + 11}
+          x={CARD_WIDTH / 2}
           y={CARD_HEIGHT / 2}
           anchor={0.5}
         />

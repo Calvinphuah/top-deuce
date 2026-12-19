@@ -28,7 +28,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,mp3}'],
+        globPatterns: ['**/*.{js,css,html,png,mp3,woff2}'],
         // Live game traffic must always reach the server, never the cache.
         navigateFallbackDenylist: [/^\/socket\.io/],
       },

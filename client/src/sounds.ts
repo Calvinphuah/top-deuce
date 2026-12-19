@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PlayerView } from '@big-two/shared'
 import { playKey } from './table/pile'
 
-export type SoundName = 'deal' | 'card' | 'pass' | 'turn' | 'win' | 'lose'
+export type SoundName = 'card' | 'pass' | 'turn' | 'win' | 'lose'
 
 const MUTED_KEY = 'topDeuce.muted'
 /** Gap between two sounds from the same update, so they don't blur into one. */
@@ -14,7 +14,8 @@ const QUIET_SCALE = 0.5
 
 /** Which sounds an update from the server calls for, by comparing it with the view before it. */
 export function soundsFor(previous: PlayerView | null, next: PlayerView): SoundName[] {
-  if (previous?.gameId !== next.gameId) return ['deal']
+  // A new deal is silent: the cards appearing is signal enough.
+  if (previous?.gameId !== next.gameId) return []
   const sounds: SoundName[] = []
 
   const played =
@@ -32,27 +33,55 @@ export function soundsFor(previous: PlayerView | null, next: PlayerView): SoundN
 
 /** Real card-table recordings. A sound with two takes alternates them so it never repeats exactly. */
 const RECORDINGS: Partial<Record<SoundName, string[]>> = {
-  deal: ['deal'],
   card: ['card-1', 'card-2'],
   pass: ['pass'],
   turn: ['your-turn'],
 }
 let takes = 0
 
-function playRecording(files: string[], volume: number) {
-  const clip = new Audio(`/sounds/${files[takes++ % files.length]}.mp3`)
-  clip.volume = volume
-  // A blocked or missing sound must never break the game.
-  clip.play().catch(() => {})
-}
-
 let context: AudioContext | null = null
 
-/** One shared audio context for the two short tunes. Null where audio isn't available. */
+/** One shared audio context for every sound. Null where audio isn't available. */
 function audio(): AudioContext | null {
   if (typeof AudioContext === 'undefined') return null
   context ??= new AudioContext()
   return context
+}
+
+/** Decoded recordings, ready to play with no delay. Filled by `preloadSounds`. */
+const buffers = new Map<string, AudioBuffer>()
+
+/**
+ * Downloads and decodes every recording once, so each sound starts the moment it's needed
+ * instead of after a download. iPhones only allow audio after a tap, so the first tap also
+ * wakes the audio up.
+ */
+export function preloadSounds() {
+  const ctx = audio()
+  if (!ctx) return
+  const files = Object.values(RECORDINGS).flat()
+  for (const file of files) {
+    fetch(`/sounds/${file}.mp3`)
+      .then((response) => response.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => buffers.set(file, buffer))
+      // A missing sound must never break the game; that sound just stays silent.
+      .catch(() => {})
+  }
+  const wake = () => void ctx.resume()
+  document.addEventListener('pointerdown', wake, { once: true })
+  document.addEventListener('touchend', wake, { once: true })
+}
+
+function playRecording(ctx: AudioContext, files: string[], volume: number) {
+  const buffer = buffers.get(files[takes++ % files.length]!)
+  if (!buffer) return
+  const source = ctx.createBufferSource()
+  const gain = ctx.createGain()
+  source.buffer = buffer
+  gain.gain.value = volume
+  source.connect(gain).connect(ctx.destination)
+  source.start()
 }
 
 /** One soft note: a gentle rise then a long fade, so it never clicks or beeps. */
@@ -83,14 +112,14 @@ const TUNES: Partial<Record<SoundName, [number, number, number][]>> = {
 
 /** Plays one of the game's sounds. `quiet` is for things the bots do. */
 export function playSound(name: SoundName, quiet = false) {
-  const recording = RECORDINGS[name]
-  if (recording) {
-    playRecording(recording, VOLUME * (quiet ? QUIET_SCALE : 1))
-    return
-  }
   const ctx = audio()
   if (!ctx) return
   void ctx.resume()
+  const recording = RECORDINGS[name]
+  if (recording) {
+    playRecording(ctx, recording, VOLUME * (quiet ? QUIET_SCALE : 1))
+    return
+  }
   for (const [frequency, at, length] of TUNES[name] ?? []) {
     playNote(ctx, frequency, ctx.currentTime + at, length)
   }

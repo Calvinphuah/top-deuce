@@ -51,8 +51,8 @@ describe('soundsFor', () => {
     expect(soundsFor(view(), after)).toEqual(['card', 'lose'])
   })
 
-  it('plays the deal, and nothing else, when a new game arrives', () => {
-    expect(soundsFor(null, view({ turn: 0 }))).toEqual(['deal'])
-    expect(soundsFor(view({ gameId: 'old', winner: 1 }), view({ turn: 0 }))).toEqual(['deal'])
+  it('stays silent when a new game arrives', () => {
+    expect(soundsFor(null, view({ turn: 0 }))).toEqual([])
+    expect(soundsFor(view({ gameId: 'old', winner: 1 }), view({ turn: 0 }))).toEqual([])
   })
 })

@@ -55,7 +55,7 @@ describe('Big Two', () => {
       })
   })
 
-  it('sorts by suit and undoes back to number order', () => {
+  it('switches the hand between rank and suit order with one Sort button', () => {
     const byNumber = [
       '3D',
       '4C',
@@ -88,12 +88,10 @@ describe('Big Two', () => {
     ]
     app().invoke('handOrder').should('deep.equal', byNumber)
 
-    cy.get('[data-cy="sort-suit"]').click()
+    cy.get('[data-cy="sort"]').should('have.attr', 'data-mode', 'number').click()
     app().invoke('handOrder').should('deep.equal', bySuit)
-
-    cy.get('[data-cy="undo-sort"]').click()
+    cy.get('[data-cy="sort"]').should('have.attr', 'data-mode', 'suit').click()
     app().invoke('handOrder').should('deep.equal', byNumber)
-    cy.get('[data-cy="undo-sort"]').should('not.exist')
   })
 
   it('says so when the saved game no longer exists', () => {

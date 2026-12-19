@@ -275,6 +275,7 @@ function Hand({ view, order, selected, onToggle, onMove, width }: HandProps) {
             rotation={tilt.rotation}
             selected={selected.includes(id)}
             dragging={isDragged}
+            glide
             onPointerDown={(event) => press(id, index, event)}
             onPointerUp={release}
           />

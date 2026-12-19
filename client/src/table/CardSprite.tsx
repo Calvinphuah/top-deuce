@@ -1,5 +1,6 @@
-import { useCallback } from 'react'
-import type { FederatedPointerEvent, Graphics, TextStyleOptions } from 'pixi.js'
+import { useCallback, useRef, useState } from 'react'
+import { useTick } from '@pixi/react'
+import type { Container, FederatedPointerEvent, Graphics, TextStyleOptions, Ticker } from 'pixi.js'
 import { rankLabel, type Card } from '@big-two/shared'
 import { CARD_HEIGHT, CARD_WIDTH } from './layout'
 import { drawSuit } from './suits'
@@ -10,10 +11,15 @@ const RED = 0xb0141f
 const BLACK = 0x1b1715
 const GOLD = 0xffd46b
 const BRASS = 0xd8a650
-const LACQUER = 0x8f1622
+const BACK = 0x0f4f44
 const RADIUS = 9
 const SELECTED_LIFT = 24
 const FACE_RANKS = new Set([11, 12, 13])
+const GLIDE_MS = 70
+const REDUCED_MOTION =
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Styles live outside the components so Pixi doesn't rebuild text textures on every render.
 const rankStyle = (fill: number, fontSize: number): TextStyleOptions => ({
@@ -46,6 +52,8 @@ interface CardFaceProps {
   rotation?: number
   selected?: boolean
   dragging?: boolean
+  /** Glide to a new spot instead of jumping, for cards in your hand. */
+  glide?: boolean
   onPointerDown?: (event: FederatedPointerEvent) => void
   onPointerUp?: (event: FederatedPointerEvent) => void
 }
@@ -58,6 +66,7 @@ export function CardFace({
   rotation = 0,
   selected = false,
   dragging = false,
+  glide = false,
   ...handlers
 }: CardFaceProps) {
   const color = isRed(card) ? 'red' : 'black'
@@ -92,12 +101,37 @@ export function CardFace({
     [card.suit, isFace, selected, suitColor],
   )
 
+  const target = {
+    x: x + CARD_WIDTH / 2,
+    y: y + CARD_HEIGHT - (selected ? SELECTED_LIFT : 0),
+    rotation,
+  }
+  // Where the card first appears. After that the tick below moves it, so React never resets it.
+  const [start] = useState(target)
+  const containerRef = useRef<Container>(null)
+  const { x: targetX, y: targetY, rotation: targetRotation } = target
+  const settle = useCallback(
+    (ticker: Ticker) => {
+      const container = containerRef.current
+      if (!container) return
+      // A dragged card must stay under the pointer; everything else eases in.
+      const step =
+        glide && !dragging && !REDUCED_MOTION ? 1 - Math.exp(-ticker.deltaMS / GLIDE_MS) : 1
+      container.x += (targetX - container.x) * step
+      container.y += (targetY - container.y) * step
+      container.rotation += (targetRotation - container.rotation) * step
+    },
+    [dragging, glide, targetRotation, targetX, targetY],
+  )
+  useTick(settle)
+
   return (
     <pixiContainer
-      x={x + CARD_WIDTH / 2}
-      y={y + CARD_HEIGHT - (selected ? SELECTED_LIFT : 0)}
+      ref={containerRef}
+      x={start.x}
+      y={start.y}
       pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT }}
-      rotation={rotation}
+      rotation={start.rotation}
       scale={dragging ? 1.06 : 1}
       eventMode={interactive ? 'static' : 'passive'}
       cursor={interactive ? 'grab' : 'default'}
@@ -136,10 +170,10 @@ export function CardFace({
 
 const LATTICE_STEP = 8
 
-/** Red lacquer with a gold-leaf lattice and a ring in the middle: the back of every card. */
+/** Deep jade with a gold-leaf lattice and a ring in the middle: the back of every card. */
 function drawBack(graphics: Graphics) {
   graphics.clear()
-  drawBody(graphics, LACQUER, { width: 1, color: 0x3b0a0f })
+  drawBody(graphics, BACK, { width: 1, color: 0x062a22 })
   const inset = 5
   for (let y = inset + LATTICE_STEP; y < CARD_HEIGHT - inset; y += LATTICE_STEP) {
     for (let x = inset + LATTICE_STEP; x < CARD_WIDTH - inset; x += LATTICE_STEP) {
@@ -152,7 +186,7 @@ function drawBack(graphics: Graphics) {
     .stroke({ width: 1, color: BRASS })
   graphics
     .circle(CARD_WIDTH / 2, CARD_HEIGHT / 2, 14)
-    .fill(LACQUER)
+    .fill(BACK)
     .stroke({ width: 1.5, color: BRASS })
     .circle(CARD_WIDTH / 2, CARD_HEIGHT / 2, 9)
     .stroke({ width: 1, color: BRASS })

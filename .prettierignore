@@ -2,4 +2,5 @@ docs
 .superpowers
 cypress/screenshots
 package-lock.json
+.impeccable
 client/.impeccable

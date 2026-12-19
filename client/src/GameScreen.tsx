@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react'
 import { cardLabel, type BotLevel, type PlayerView } from '@big-two/shared'
+import { TileButton } from './TileButton'
 
 export interface GameScreenProps {
   view: PlayerView | null
   error: string | null
   selectedCount: number
+  /** What the selected cards make, shown under Play. */
+  playHint: string
   botLevel: BotLevel
   /** The PixiJS table. Passed in so this screen can be tested without a canvas. */
   table: ReactNode
-  /** Sort and undo buttons for the hand. */
+  /** The sort button for the hand. */
   handTools: ReactNode
   onBotLevelChange: (level: BotLevel) => void
   onNewGame: () => void
@@ -39,9 +42,13 @@ export function GameScreen(props: GameScreenProps) {
               <option value="normal">Normal</option>
             </select>
           </label>
-          <button className="secondary small" data-cy="new-game" onClick={props.onNewGame}>
-            New game
-          </button>
+          <TileButton
+            label="New game"
+            tone="rosewood"
+            size="small"
+            data-cy="new-game"
+            onClick={props.onNewGame}
+          />
         </div>
       </header>
 
@@ -79,9 +86,7 @@ function StartPanel({ onNewGame }: { onNewGame: () => void }) {
       <section className="panel start-panel">
         <h1>Big Two</h1>
         <p>You against Mei, Jun and Ling. Empty your hand first to win.</p>
-        <button className="big" onClick={onNewGame}>
-          Deal the cards
-        </button>
+        <TileButton label="Deal the cards" glyph="發" size="large" onClick={onNewGame} />
       </section>
     </main>
   )
@@ -98,22 +103,24 @@ function Game(props: GameScreenProps & { view: PlayerView }) {
       <section className="controls" aria-label="Your move">
         <div className="hand-tools">{props.handTools}</div>
         <div className="actions">
-          <button
-            className="secondary big"
+          <TileButton
+            label="Pass"
+            glyph="過"
+            tone="jade"
             data-cy="pass"
             disabled={!yourTurn}
             onClick={props.onPass}
-          >
-            Pass
-          </button>
-          <button
-            className="big"
+          />
+          <TileButton
+            label="Play"
+            glyph="出"
+            hint={props.playHint}
+            size="large"
+            className={yourTurn && selectedCount > 0 ? 'tile-ready' : ''}
             data-cy="play"
             disabled={!yourTurn || selectedCount === 0}
             onClick={props.onPlay}
-          >
-            Play
-          </button>
+          />
         </div>
       </section>
 
@@ -128,9 +135,7 @@ function Game(props: GameScreenProps & { view: PlayerView }) {
               </li>
             ))}
           </ul>
-          <button className="big" onClick={props.onNewGame}>
-            Play again
-          </button>
+          <TileButton label="Play again" glyph="再" onClick={props.onNewGame} />
         </section>
       )}
     </>

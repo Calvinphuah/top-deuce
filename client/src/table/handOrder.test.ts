@@ -43,45 +43,61 @@ describe('useHandOrder', () => {
   it('starts sorted by number', () => {
     const { result } = renderHook(() => useHandOrder(hand))
     expect(result.current.order).toEqual(['3D', '3S', '4D'])
-    expect(result.current.canUndo).toBe(false)
+    expect(result.current.mode).toBe('number')
   })
 
-  it('undoes a sort back to the order before it', () => {
+  it('switches between number and suit when you have not arranged the hand yourself', () => {
+    const { result } = renderHook(() => useHandOrder(hand))
+    act(() => result.current.cycleSort())
+    expect(result.current.mode).toBe('suit')
+    expect(result.current.order).toEqual(['3D', '4D', '3S'])
+
+    act(() => result.current.cycleSort())
+    expect(result.current.mode).toBe('number')
+    expect(result.current.order).toEqual(['3D', '3S', '4D'])
+  })
+
+  it('keeps your own arrangement as a third mode that sorting never loses', () => {
     const { result } = renderHook(() => useHandOrder(hand))
     act(() => result.current.move(0, 2))
-    const custom = result.current.order
-    act(() => result.current.sort('suit'))
-    expect(result.current.order).toEqual(['3D', '4D', '3S'])
-    expect(result.current.canUndo).toBe(true)
+    const mine = result.current.order
+    expect(mine).toEqual(['3S', '4D', '3D'])
+    expect(result.current.mode).toBe('mine')
 
-    act(() => result.current.undo())
-    expect(result.current.order).toEqual(custom)
-    expect(result.current.canUndo).toBe(false)
+    act(() => result.current.cycleSort())
+    expect(result.current.mode).toBe('number')
+    act(() => result.current.cycleSort())
+    expect(result.current.mode).toBe('suit')
+    act(() => result.current.cycleSort())
+    expect(result.current.mode).toBe('mine')
+    expect(result.current.order).toEqual(mine)
   })
 
-  it('forgets the undo once you drag a card', () => {
+  it('makes a drag from a sorted view your new arrangement', () => {
     const { result } = renderHook(() => useHandOrder(hand))
-    act(() => result.current.sort('suit'))
-    act(() => result.current.move(0, 1))
-    expect(result.current.canUndo).toBe(false)
-  })
-
-  it('keeps your order when cards are played', () => {
-    const { result, rerender } = renderHook(({ current }) => useHandOrder(current), {
-      initialProps: { current: hand },
-    })
+    act(() => result.current.cycleSort())
     act(() => result.current.move(2, 0))
-    expect(result.current.order).toEqual(['4D', '3D', '3S'])
-    rerender({ current: cards('3S 4D') })
-    expect(result.current.order).toEqual(['4D', '3S'])
+    expect(result.current.mode).toBe('mine')
+    expect(result.current.order).toEqual(['3S', '3D', '4D'])
   })
 
-  it('forgets the undo when a new hand is dealt', () => {
+  it('drops played cards from your arrangement', () => {
     const { result, rerender } = renderHook(({ current }) => useHandOrder(current), {
       initialProps: { current: hand },
     })
-    act(() => result.current.sort('suit'))
-    rerender({ current: cards('5C 9H 15S') })
-    expect(result.current.canUndo).toBe(false)
+    act(() => result.current.move(0, 2))
+    rerender({ current: cards('3S 3D') })
+    expect(result.current.order).toEqual(['3S', '3D'])
+    expect(result.current.mode).toBe('mine')
+  })
+
+  it('forgets your arrangement on a new deal', () => {
+    const { result, rerender } = renderHook(({ current }) => useHandOrder(current), {
+      initialProps: { current: hand },
+    })
+    act(() => result.current.move(0, 2))
+    rerender({ current: cards('5C 4H') })
+    expect(result.current.mode).toBe('number')
+    expect(result.current.order).toEqual(['4H', '5C'])
   })
 })

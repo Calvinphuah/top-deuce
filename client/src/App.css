@@ -1,5 +1,5 @@
 /* Lamplit Parlour: a Hong Kong card room at night. Deep red walls, one lamp over
-   an oval green felt table in a carved rim, ivory cards and gold-leaf backs. */
+   an oval rosewood table, ivory cards, and buttons shaped like ivory and jade tiles. */
 :root {
   --room: #1c0809;
   --room-glow: #5a1a1c;
@@ -46,103 +46,176 @@ h2 {
   text-wrap: balance;
 }
 
-/* Buttons are game pieces: a lacquer plaque set in a brass bezel, with real thickness
-   underneath that sinks when pressed, and an engraved gold line inside the face. */
-button {
-  --face: linear-gradient(#e0394c, #a3172a 55%, #7d0f1e);
-  --bezel: linear-gradient(160deg, #ffe7a8, #b07a2c 35%, #f5d088 55%, #8a5a1c);
-  --depth: #4e0a12;
-  --lift: 5px;
+/* Buttons are tiles you could pick up: an ivory, jade or rosewood face on a thick
+   edge. The face sits raised and travels down onto the edge when pressed. */
+.tile {
+  --lift: 7px;
   position: relative;
-  font-family: var(--serif);
-  font-weight: 900;
-  font-size: 16px;
-  letter-spacing: 0.14em;
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  color: inherit;
   cursor: pointer;
-  border: 2px solid transparent;
-  border-radius: 6px;
-  padding: 11px 36px;
-  background:
-    radial-gradient(ellipse 90% 70% at 50% -10%, rgb(255 255 255 / 30%), transparent 60%)
-      padding-box,
-    var(--face) padding-box,
-    var(--bezel) border-box;
-  color: #fff3d6;
-  text-shadow: 0 1px 0 rgb(60 6 12 / 80%);
+  -webkit-tap-highlight-color: transparent;
+}
+.tile-shadow,
+.tile-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.tile-shadow {
+  background: rgb(0 0 0 / 55%);
+  transform: translateY(4px);
+  filter: blur(5px);
+  transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.tile-edge {
+  background: var(--edge);
+}
+.tile-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 22px 10px 16px;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--face);
+  color: var(--ink);
   box-shadow:
-    inset 0 -2px 0 rgb(0 0 0 / 28%),
-    0 0 0 1px #4a2e0c,
-    0 var(--lift) 0 1px var(--depth),
-    0 calc(var(--lift) + 8px) 20px rgb(0 0 0 / 55%);
-  transform: translateY(0);
+    inset 0 2px 0 var(--high),
+    inset 0 -3px 0 var(--low),
+    0 0 0 1px var(--rim);
+  transform: translateY(calc(var(--lift) * -1));
   transition:
-    transform 0.12s var(--ease-out),
-    box-shadow 0.12s var(--ease-out),
+    transform 0.5s cubic-bezier(0.3, 0.7, 0.4, 1),
     filter 0.2s ease;
 }
-/* The engraved gold line just inside the bezel. */
-button::before {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 3px;
-  border: 1px solid rgb(255 214 140 / 45%);
-  pointer-events: none;
+.tile:hover:not(:disabled) .tile-face {
+  transform: translateY(calc(var(--lift) * -1 - 2px));
+  transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.4, 1.5);
 }
-button:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow:
-    inset 0 -2px 0 rgb(0 0 0 / 28%),
-    0 0 0 1px #4a2e0c,
-    0 var(--lift) 0 1px var(--depth),
-    0 calc(var(--lift) + 8px) 20px rgb(0 0 0 / 55%),
-    0 0 26px rgb(255 140 90 / 35%);
+.tile:hover:not(:disabled) .tile-shadow {
+  transform: translateY(7px);
+  transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.4, 1.5);
 }
-button:active:not(:disabled) {
-  transform: translateY(calc(var(--lift) - 1px));
-  box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / 35%),
-    0 0 0 1px #4a2e0c,
-    0 1px 0 1px var(--depth),
-    0 4px 8px rgb(0 0 0 / 50%);
+.tile:active:not(:disabled) .tile-face {
+  transform: translateY(-2px);
+  transition: transform 34ms;
 }
-button:disabled {
+.tile:active:not(:disabled) .tile-shadow {
+  transform: translateY(1px);
+  transition: transform 34ms;
+}
+/* A tile you can't use lies almost flat and loses its colour. */
+.tile:disabled {
   cursor: not-allowed;
-  filter: grayscale(0.6) brightness(0.6);
-  transform: translateY(2px);
 }
-button:focus-visible,
+.tile:disabled .tile-face {
+  transform: translateY(-3px);
+  filter: grayscale(0.55) brightness(0.62);
+}
+.tile:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--gold);
-  outline-offset: 4px;
+  outline-offset: 5px;
 }
-/* Quiet pieces: rosewood face, same brass bezel, gold lettering. */
-button.secondary,
-.hand-tools button {
-  --face: linear-gradient(#4f1d16, #2c0d0a 60%, #1f0807);
-  --depth: #120404;
-  color: var(--gold);
-  text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+.tile-glyph {
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--glyph);
+  text-shadow:
+    0 1px 0 var(--high),
+    0 -1px 0 var(--low);
 }
-button.small,
-.hand-tools button {
-  --lift: 3px;
-  font-family: 'Alegreya Sans', sans-serif;
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  padding: 7px 16px;
-  border-radius: 5px;
+.tile-text {
+  display: grid;
+  text-align: left;
+  line-height: 1.1;
+}
+.tile-label {
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
-button.small::before,
-.hand-tools button::before {
-  inset: 2px;
+.tile-hint {
+  font-weight: 700;
+  font-size: 13px;
+  opacity: 0.75;
+  white-space: nowrap;
 }
-@media (pointer: coarse) {
-  button.small,
-  .hand-tools button {
-    padding: 11px 18px;
+.tile-ivory {
+  --face: linear-gradient(#fffdf5, #f1e6cb);
+  --edge: linear-gradient(90deg, #0d5a3e, #1f9a6c 12%, #1f9a6c 88%, #0d5a3e);
+  --ink: #3a2a18;
+  --glyph: #b0141f;
+  --high: #fff;
+  --low: #d8c9a2;
+  --rim: #b9a77f;
+}
+.tile-jade {
+  --face: linear-gradient(#38b98b, #17805a);
+  --edge: linear-gradient(90deg, #b9a77f, #efe3c4 12%, #efe3c4 88%, #b9a77f);
+  --ink: #f4fff9;
+  --glyph: #f4fff9;
+  --high: rgb(255 255 255 / 35%);
+  --low: rgb(0 40 25 / 45%);
+  --rim: #0a4a33;
+}
+.tile-rosewood {
+  --face: linear-gradient(#5c241b, #34120d);
+  --edge: linear-gradient(90deg, #8a5a1c, #d8a650 12%, #d8a650 88%, #8a5a1c);
+  --ink: var(--gold);
+  --glyph: var(--gold);
+  --high: rgb(255 220 170 / 25%);
+  --low: rgb(0 0 0 / 45%);
+  --rim: #1a0605;
+}
+.tile-large .tile-face {
+  padding: 10px 32px 11px 20px;
+  gap: 14px;
+}
+.tile-large .tile-glyph {
+  font-size: 40px;
+}
+.tile-large .tile-label {
+  font-size: 23px;
+}
+.tile-small {
+  --lift: 5px;
+  border-radius: 9px;
+}
+.tile-small .tile-face {
+  padding: 6px 14px 7px;
+}
+.tile-small .tile-label {
+  font-size: 14px;
+}
+/* A slow shine crosses Play while it is ready, so your eye finds it. */
+.tile-ready .tile-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 70%) 50%, transparent 62%)
+    no-repeat;
+  background-size: 250% 100%;
+  animation: tile-shine 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes tile-shine {
+  0%,
+  70% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -100% 0;
   }
 }
 
@@ -268,16 +341,19 @@ select option {
   color: var(--cream);
 }
 
-/* The oval table: green felt with grain, a carved rim, and the lamp's pool of light. */
+/* The oval table: polished rosewood with a brass inlay line, lit by the lamp above. */
 .table {
   position: relative;
   margin: 10px 34px 0;
   border-radius: 140px / 100px;
-  background: radial-gradient(ellipse 55% 50% at 50% 42%, #1f7a62, #0d4a3c 60%, #062a22 100%);
+  background:
+    repeating-linear-gradient(91deg, rgb(0 0 0 / 12%) 0 2px, transparent 2px 11px),
+    repeating-linear-gradient(89deg, rgb(255 190 130 / 6%) 0 1px, transparent 1px 27px),
+    radial-gradient(ellipse 60% 55% at 50% 42%, #8a3d29, #55211a 60%, #2c100c 100%);
   box-shadow:
-    0 0 0 10px var(--rim),
+    0 0 0 10px #170607,
     0 0 0 11px var(--brass),
-    0 0 0 16px #2a0d08,
+    0 0 0 16px #0e0304,
     inset 0 20px 80px rgb(0 0 0 / 55%),
     0 30px 60px rgb(0 0 0 / 70%);
   overflow: hidden;
@@ -289,39 +365,36 @@ select option {
 .table::after {
   content: '';
   position: absolute;
-  inset: 0;
   pointer-events: none;
 }
 .table::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
   mix-blend-mode: overlay;
-  opacity: 0.5;
+  opacity: 0.55;
 }
 .table::after {
-  background: radial-gradient(ellipse 40% 34% at 50% 40%, rgb(255 226 160 / 18%), transparent 70%);
+  inset: 18px;
+  border: 1px solid rgb(216 166 80 / 40%);
+  border-radius: 124px / 84px;
+  background: radial-gradient(ellipse 44% 40% at 50% 40%, rgb(255 226 160 / 20%), transparent 70%);
 }
 
+/* Your pieces sit in one row under the table: Sort apart on the left, then Pass and Play. */
 .controls {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
   gap: 16px;
-  padding: 22px 26px 20px;
+  padding: 26px 26px 20px;
 }
 .hand-tools {
-  justify-self: start;
-  display: flex;
-  gap: 8px;
-  padding: 7px 8px 10px;
-  border-radius: 9px;
-  background: linear-gradient(#170607, #2a0d0e);
-  box-shadow:
-    inset 0 2px 6px rgb(0 0 0 / 60%),
-    0 0 0 1px rgb(192 141 67 / 45%);
+  margin-right: 28px;
 }
 .actions {
   display: flex;
-  gap: 12px;
+  align-items: flex-end;
+  gap: 16px;
 }
 
 .toast {

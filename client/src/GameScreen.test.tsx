@@ -33,6 +33,7 @@ function renderScreen(props: Partial<GameScreenProps> = {}) {
       view={view()}
       error={null}
       selectedCount={0}
+      playHint="pick cards"
       botLevel="easy"
       table={null}
       handTools={null}
@@ -55,6 +56,11 @@ describe('GameScreen', () => {
   it('disables Play until a card is selected', () => {
     renderScreen({ selectedCount: 0 })
     expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled()
+  })
+
+  it('shows what your selection makes on the Play button', () => {
+    renderScreen({ selectedCount: 2, playHint: 'pair' })
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveAccessibleDescription('pair')
   })
 
   it('plays the selected cards on your turn', async () => {

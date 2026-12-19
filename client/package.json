@@ -21,6 +21,8 @@
   },
   "dependencies": {
     "@big-two/shared": "*",
+    "@fontsource/abril-fatface": "^5.3.1",
+    "@fontsource/alegreya-sans": "^5.3.1",
     "@pixi/react": "^9.0.0",
     "pixi.js": "^8.24.0",
     "react": "^19.3.1",

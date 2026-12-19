@@ -30,6 +30,9 @@ body {
   margin: 0;
   min-height: 100vh;
   background: var(--paper);
+  /* Feels like an app on a phone: no rubber-band bounce, and quick taps never zoom in. */
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 
 h1,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_WIDTH, dropIndex, layoutHand } from './layout'
+import { CARD_WIDTH, dropIndex, fanTilt, layoutHand } from './layout'
 
 describe('layoutHand', () => {
   it('fits 13 cards inside a narrow table', () => {
@@ -34,5 +34,24 @@ describe('dropIndex', () => {
     expect(dropIndex(positions[3]!.x + 2, 5, 900)).toBe(3)
     expect(dropIndex(-50, 5, 900)).toBe(0)
     expect(dropIndex(5000, 5, 900)).toBe(4)
+  })
+})
+
+describe('fanTilt', () => {
+  it('keeps the middle card upright and level', () => {
+    expect(fanTilt(6, 13)).toEqual({ y: 0, rotation: 0 })
+  })
+
+  it('tilts the outer cards away from the middle and lowers them evenly', () => {
+    const left = fanTilt(0, 13)
+    const right = fanTilt(12, 13)
+    expect(left.rotation).toBeLessThan(0)
+    expect(right.rotation).toBeCloseTo(-left.rotation)
+    expect(left.y).toBeGreaterThan(0)
+    expect(right.y).toBeCloseTo(left.y)
+  })
+
+  it('leaves a single card flat', () => {
+    expect(fanTilt(0, 1)).toEqual({ y: 0, rotation: 0 })
   })
 })

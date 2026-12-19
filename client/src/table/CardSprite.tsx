@@ -1,66 +1,104 @@
 import { useCallback } from 'react'
 import type { FederatedPointerEvent, Graphics, TextStyleOptions } from 'pixi.js'
-import { rankLabel, suitSymbol, type Card } from '@big-two/shared'
+import { rankLabel, type Card } from '@big-two/shared'
 import { CARD_HEIGHT, CARD_WIDTH } from './layout'
+import { drawSuit } from './suits'
 
-const RED = '#c0392b'
-const BLACK = '#1d1d1f'
-const GOLD = 0xe0b84f
-const SELECTED_LIFT = 20
+const EDGE = 0x8a6a3a
+const FACE = 0xfbf4e2
+const RED = 0xb0141f
+const BLACK = 0x1b1715
+const GOLD = 0xffd46b
+const BRASS = 0xd8a650
+const LACQUER = 0x8f1622
+const RADIUS = 9
+const SELECTED_LIFT = 24
+const FACE_RANKS = new Set([11, 12, 13])
 
 // Styles live outside the components so Pixi doesn't rebuild text textures on every render.
-const cornerStyle = (fill: string): TextStyleOptions => ({
-  fontFamily: 'Georgia, serif',
-  fontSize: 20,
-  fontWeight: 'bold',
+const rankStyle = (fill: number, fontSize: number): TextStyleOptions => ({
+  fontFamily: "'Playfair Display', Georgia, serif",
+  fontWeight: '900',
+  fontSize,
   fill,
 })
-const CORNER_STYLES = { red: cornerStyle(RED), black: cornerStyle(BLACK) }
-const PIP_STYLES = {
-  red: { ...cornerStyle(RED), fontSize: 38 },
-  black: { ...cornerStyle(BLACK), fontSize: 38 },
-}
+const CORNER_STYLES = { red: rankStyle(RED, 22), black: rankStyle(BLACK, 22) }
+const FACE_STYLES = { red: rankStyle(RED, 44), black: rankStyle(BLACK, 44) }
 
 const isRed = (card: Card) => card.suit === 'D' || card.suit === 'H'
+
+/** A soft contact shadow, then the card body with its ink outline. */
+function drawBody(graphics: Graphics, fill: number, outline: { width: number; color: number }) {
+  graphics
+    .roundRect(2, 6, CARD_WIDTH, CARD_HEIGHT, RADIUS)
+    .fill({ color: 0x000000, alpha: 0.35 })
+    .roundRect(0, 2, CARD_WIDTH, CARD_HEIGHT, RADIUS)
+    .fill(0xcdbb93)
+    .roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, RADIUS)
+    .fill(fill)
+    .stroke({ ...outline, alignment: 1 })
+}
 
 interface CardFaceProps {
   card: Card
   x: number
   y: number
+  rotation?: number
   selected?: boolean
   dragging?: boolean
   onPointerDown?: (event: FederatedPointerEvent) => void
   onPointerUp?: (event: FederatedPointerEvent) => void
 }
 
-/** One face-up card. Selected cards lift up and get a gold edge. */
+/** One face-up card. Selected cards lift and get a gold edge. Rotates around its bottom middle. */
 export function CardFace({
   card,
   x,
   y,
+  rotation = 0,
   selected = false,
   dragging = false,
   ...handlers
 }: CardFaceProps) {
   const color = isRed(card) ? 'red' : 'black'
+  const suitColor = isRed(card) ? RED : BLACK
   const interactive = Boolean(handlers.onPointerDown)
+  const isFace = FACE_RANKS.has(card.rank)
 
   const draw = useCallback(
     (graphics: Graphics) => {
       graphics.clear()
+      if (selected) {
+        graphics
+          .roundRect(-5, -5, CARD_WIDTH + 10, CARD_HEIGHT + 10, RADIUS + 4)
+          .fill({ color: GOLD, alpha: 0.3 })
+      }
+      drawBody(graphics, FACE, selected ? { width: 3, color: GOLD } : { width: 1, color: EDGE })
       graphics
-        .roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, 8)
-        .fill(0xfdfbf5)
-        .stroke({ width: selected ? 3 : 1, color: selected ? GOLD : 0x555555 })
+        .roundRect(4, 4, CARD_WIDTH - 8, CARD_HEIGHT - 8, RADIUS - 4)
+        .stroke({ width: 1, color: BRASS, alpha: 0.3 })
+      drawSuit(graphics, card.suit, 16, 44, 14, suitColor)
+      drawSuit(graphics, card.suit, CARD_WIDTH - 16, CARD_HEIGHT - 44, 14, suitColor)
+      if (isFace) {
+        // Court cards get a framed panel instead of a big pip.
+        graphics
+          .roundRect(24, 22, CARD_WIDTH - 48 + 12, CARD_HEIGHT - 44, 6)
+          .fill(0xf6ead0)
+          .stroke({ width: 1.5, color: BRASS })
+      } else {
+        drawSuit(graphics, card.suit, CARD_WIDTH / 2 + 4, CARD_HEIGHT / 2, 40, suitColor)
+      }
     },
-    [selected],
+    [card.suit, isFace, selected, suitColor],
   )
 
   return (
     <pixiContainer
-      x={x}
-      y={y - (selected ? SELECTED_LIFT : 0)}
-      alpha={dragging ? 0.85 : 1}
+      x={x + CARD_WIDTH / 2}
+      y={y + CARD_HEIGHT - (selected ? SELECTED_LIFT : 0)}
+      pivot={{ x: CARD_WIDTH / 2, y: CARD_HEIGHT }}
+      rotation={rotation}
+      scale={dragging ? 1.06 : 1}
       eventMode={interactive ? 'static' : 'passive'}
       cursor={interactive ? 'grab' : 'default'}
       onPointerDown={handlers.onPointerDown}
@@ -68,30 +106,73 @@ export function CardFace({
       onPointerUpOutside={handlers.onPointerUp}
     >
       <pixiGraphics draw={draw} />
-      <pixiText text={rankLabel(card.rank)} style={CORNER_STYLES[color]} x={7} y={5} />
-      <pixiText text={suitSymbol(card.suit)} style={CORNER_STYLES[color]} x={7} y={27} />
       <pixiText
-        text={suitSymbol(card.suit)}
-        style={PIP_STYLES[color]}
-        anchor={0.5}
-        x={CARD_WIDTH / 2 + 6}
-        y={CARD_HEIGHT / 2 + 10}
+        text={rankLabel(card.rank)}
+        style={CORNER_STYLES[color]}
+        x={16}
+        y={6}
+        anchor={{ x: 0.5, y: 0 }}
       />
+      <pixiText
+        text={rankLabel(card.rank)}
+        style={CORNER_STYLES[color]}
+        x={CARD_WIDTH - 16}
+        y={CARD_HEIGHT - 6}
+        anchor={{ x: 0.5, y: 0 }}
+        rotation={Math.PI}
+      />
+      {isFace && (
+        <pixiText
+          text={rankLabel(card.rank)}
+          style={FACE_STYLES[color]}
+          x={CARD_WIDTH / 2 + 6}
+          y={CARD_HEIGHT / 2}
+          anchor={0.5}
+        />
+      )}
     </pixiContainer>
   )
 }
 
-const drawBack = (graphics: Graphics) => {
+const LATTICE_STEP = 8
+
+/** Red lacquer with a gold-leaf lattice and a ring in the middle: the back of every card. */
+function drawBack(graphics: Graphics) {
   graphics.clear()
+  drawBody(graphics, LACQUER, { width: 1, color: 0x3b0a0f })
+  const inset = 5
+  for (let y = inset + LATTICE_STEP; y < CARD_HEIGHT - inset; y += LATTICE_STEP) {
+    for (let x = inset + LATTICE_STEP; x < CARD_WIDTH - inset; x += LATTICE_STEP) {
+      graphics.poly([x, y - 4, x + 4, y, x, y + 4, x - 4, y])
+    }
+  }
+  graphics.stroke({ width: 1, color: BRASS, alpha: 0.35 })
   graphics
-    .roundRect(0, 0, CARD_WIDTH, CARD_HEIGHT, 8)
-    .fill(0x1f3a68)
-    .stroke({ width: 2, color: 0xf4f1e8 })
-    .roundRect(8, 8, CARD_WIDTH - 16, CARD_HEIGHT - 16, 4)
-    .stroke({ width: 2, color: GOLD })
+    .roundRect(inset, inset, CARD_WIDTH - inset * 2, CARD_HEIGHT - inset * 2, 4)
+    .stroke({ width: 1, color: BRASS })
+  graphics
+    .circle(CARD_WIDTH / 2, CARD_HEIGHT / 2, 14)
+    .fill(LACQUER)
+    .stroke({ width: 1.5, color: BRASS })
+    .circle(CARD_WIDTH / 2, CARD_HEIGHT / 2, 9)
+    .stroke({ width: 1, color: BRASS })
 }
 
 /** A face-down card, for the bots' hands. */
-export function CardBack({ x, y }: { x: number; y: number }) {
-  return <pixiGraphics x={x} y={y} draw={drawBack} />
+export function CardBack({
+  x,
+  y,
+  scale = 1,
+  rotation = 0,
+}: {
+  x: number
+  y: number
+  scale?: number
+  rotation?: number
+}) {
+  return (
+    <pixiContainer x={x} y={y} scale={scale} rotation={rotation}>
+      <pixiGraphics draw={drawBack} />
+    </pixiContainer>
+  )
 }

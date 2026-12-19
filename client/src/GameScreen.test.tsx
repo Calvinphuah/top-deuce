@@ -44,10 +44,12 @@ function renderScreen(props: Partial<GameScreenProps> = {}) {
 }
 
 describe('GameScreen', () => {
-  it('asks to start a game when there is none', () => {
-    renderScreen({ view: null })
-    expect(screen.getByText('Start a new game to play.')).toBeInTheDocument()
+  it('invites you to deal a game when there is none', async () => {
+    const { onNewGame } = renderScreen({ view: null })
+    expect(screen.getByRole('heading', { name: 'Big Two' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Deal the cards' }))
+    expect(onNewGame).toHaveBeenCalledOnce()
   })
 
   it('disables Play until a card is selected', () => {
@@ -82,6 +84,7 @@ describe('GameScreen', () => {
     renderScreen({ view: view({ winner: 2, turn: 2, scores: [-2, -1, 0, -26] }) })
     const result = screen.getByRole('region', { name: 'Result' })
     expect(result).toHaveTextContent('Jun wins!')
+    expect(screen.getAllByRole('button', { name: 'Play again' })).toHaveLength(1)
     expect(result).toHaveTextContent('You-2')
     expect(result).toHaveTextContent('Ling-26')
   })

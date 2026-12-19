@@ -11,23 +11,35 @@ import {
 import { cardId, type CardId, type Play, type PlayerView } from '@big-two/shared'
 import { CardBack, CardFace } from './CardSprite'
 import { beginDrag, finishDrag, followDrag, type DragState } from './drag'
-import { CARD_HEIGHT, CARD_WIDTH, layoutHand } from './layout'
+import { CARD_HEIGHT, CARD_WIDTH, fanTilt, layoutHand } from './layout'
 import { useElementWidth } from './useElementWidth'
 
 extend({ Container, Graphics, Text })
 
 const TABLE_HEIGHT = 560
-const HAND_Y = TABLE_HEIGHT - CARD_HEIGHT - 24
+const HAND_Y = TABLE_HEIGHT - CARD_HEIGHT - 50
 const PILE_Y = TABLE_HEIGHT / 2 - CARD_HEIGHT / 2 - 20
 const PILE_MAX_WIDTH = 520
 const SLIDE_IN_MS = 250
 
 const NAME_STYLE: TextStyleOptions = {
-  fontFamily: "'Avenir Next', 'Trebuchet MS', sans-serif",
-  fontSize: 16,
-  fill: '#f4f1e8',
+  fontFamily: "'Alegreya Sans', sans-serif",
+  fontSize: 13,
+  fontWeight: '700',
+  letterSpacing: 1.5,
+  fill: '#f1e2c4',
 }
-const ACTIVE_NAME_STYLE: TextStyleOptions = { ...NAME_STYLE, fill: '#e0b84f', fontWeight: 'bold' }
+const ACTIVE_NAME_STYLE: TextStyleOptions = { ...NAME_STYLE, fill: '#ffd46b' }
+const COUNT_STYLE: TextStyleOptions = { ...NAME_STYLE, fill: '#d9b06a' }
+const PORTRAIT_STYLE: TextStyleOptions = {
+  fontFamily: "'Noto Serif TC', 'Songti TC', serif",
+  fontSize: 22,
+  fontWeight: '900',
+  fill: '#7a1218',
+}
+/** Each bot's name in Chinese, shown on its portrait plate. */
+const PORTRAITS: Record<string, string> = { Mei: '美', Jun: '俊', Ling: '玲' }
+const PORTRAIT_RADIUS = 23
 
 export interface TableProps {
   view: PlayerView
@@ -100,9 +112,9 @@ function TableScene({
 
 /** Bots sit left (seat 1), top (seat 2) and right (seat 3). */
 function opponentPosition(seat: number, width: number) {
-  if (seat === 1) return { x: 40, y: TABLE_HEIGHT / 2 - CARD_HEIGHT }
-  if (seat === 2) return { x: width / 2 - CARD_WIDTH / 2, y: 30 }
-  return { x: width - CARD_WIDTH - 40, y: TABLE_HEIGHT / 2 - CARD_HEIGHT }
+  if (seat === 1) return { x: 70, y: TABLE_HEIGHT / 2 - CARD_HEIGHT + 10 }
+  if (seat === 2) return { x: width / 2 - CARD_WIDTH / 2, y: 40 }
+  return { x: width - CARD_WIDTH - 110, y: TABLE_HEIGHT / 2 - CARD_HEIGHT + 10 }
 }
 
 interface OpponentProps {
@@ -113,17 +125,46 @@ interface OpponentProps {
 }
 
 function Opponent({ name, cardCount, active, position }: OpponentProps) {
-  const stack = Math.min(cardCount, 3)
+  const stack = Math.min(cardCount, 5)
+  const drawPlate = useCallback(
+    (graphics: Graphics) => {
+      graphics.clear()
+      if (active) graphics.circle(0, 0, PORTRAIT_RADIUS + 10).fill({ color: 0xffc85a, alpha: 0.25 })
+      graphics
+        .circle(0, 3, PORTRAIT_RADIUS + 4)
+        .fill({ color: 0x000000, alpha: 0.4 })
+        .circle(0, 0, PORTRAIT_RADIUS + 4)
+        .fill(active ? 0xffd46b : 0xc08d43)
+        .circle(0, 0, PORTRAIT_RADIUS + 2)
+        .fill(0x1c0809)
+        .circle(0, 0, PORTRAIT_RADIUS)
+        .fill(0xf1dcae)
+    },
+    [active],
+  )
+
   return (
     <pixiContainer x={position.x} y={position.y}>
       {Array.from({ length: stack }, (_, index) => (
-        <CardBack key={index} x={index * 4} y={index * 4} />
+        <CardBack
+          key={index}
+          x={index * 9}
+          y={0}
+          scale={0.7}
+          rotation={(index - stack / 2) * 0.04}
+        />
       ))}
-      <pixiText
-        text={`${name} · ${cardCount}`}
-        style={active ? ACTIVE_NAME_STYLE : NAME_STYLE}
-        y={CARD_HEIGHT + 14}
-      />
+      <pixiContainer x={-6} y={CARD_HEIGHT * 0.7 + 34}>
+        <pixiGraphics draw={drawPlate} />
+        <pixiText text={PORTRAITS[name] ?? name[0] ?? '?'} style={PORTRAIT_STYLE} anchor={0.5} />
+        <pixiText
+          text={name.toUpperCase()}
+          style={active ? ACTIVE_NAME_STYLE : NAME_STYLE}
+          x={PORTRAIT_RADIUS + 12}
+          y={-9}
+        />
+        <pixiText text={`${cardCount} cards`} style={COUNT_STYLE} x={PORTRAIT_RADIUS + 12} y={8} />
+      </pixiContainer>
     </pixiContainer>
   )
 }
@@ -164,7 +205,12 @@ function PlayedPile({ play, label, from, width }: PlayedPileProps) {
         {play.combo.cards.map((card, index) => (
           <CardFace key={cardId(card)} card={card} x={positions[index]!.x} y={0} />
         ))}
-        <pixiText text={label} style={NAME_STYLE} x={positions[0]!.x} y={CARD_HEIGHT + 8} />
+        <pixiText
+          text={label.toUpperCase()}
+          style={COUNT_STYLE}
+          x={positions[0]!.x}
+          y={CARD_HEIGHT + 12}
+        />
       </pixiContainer>
     </pixiContainer>
   )
@@ -219,12 +265,14 @@ function Hand({ view, order, selected, onToggle, onMove, width }: HandProps) {
         const index = order.indexOf(id)
         if (!card) return null
         const isDragged = dragged?.id === id
+        const tilt = isDragged ? { y: 0, rotation: 0 } : fanTilt(index, order.length)
         return (
           <CardFace
             key={id}
             card={card}
             x={isDragged ? dragged.x : positions[index]!.x}
-            y={0}
+            y={tilt.y}
+            rotation={tilt.rotation}
             selected={selected.includes(id)}
             dragging={isDragged}
             onPointerDown={(event) => press(id, index, event)}

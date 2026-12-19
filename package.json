@@ -1,0 +1,35 @@
+{
+  "name": "big-two",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "dev:e2e": "ALLOW_SEED=1 BOT_DELAY_MS=150 npm run dev",
+    "e2e": "start-server-and-test dev:e2e 'http-get://localhost:3011/health|http://localhost:5174' 'cypress run'",
+    "e2e:open": "start-server-and-test dev:e2e 'http-get://localhost:3011/health|http://localhost:5174' 'cypress open'",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "cypress": "^16.6.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-cypress": "^7.3.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "start-server-and-test": "^3.0.13",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

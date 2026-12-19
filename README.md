@@ -2,6 +2,8 @@
 
 Big Two (Cho Dai Di) in the browser: you against three bots. Get rid of all your cards first to win. Works on a phone and can be installed like an app.
 
+**Play it: [topdeuce.calvinphuah.com](https://topdeuce.calvinphuah.com)**
+
 ![A turn of Top Deuce: Hint lifts a card, Play sends it to the pile, and the bots answer](docs/gameplay.gif)
 
 | Hint picks a play for you                                                       | The result of a round                                                                            |

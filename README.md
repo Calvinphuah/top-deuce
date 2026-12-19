@@ -45,11 +45,23 @@ Then open http://localhost:5174. `npm run dev` starts the game server on port 30
 
 To try it on a phone on the same Wi-Fi, start it with `VITE_LAN=1 npm run dev` and open `http://<your computer's address>:5174` on the phone.
 
+## Hosting
+
+The hosted game runs entirely in the browser, so any static host can serve it, and once installed it plays with no connection. Build it with:
+
+```bash
+npm run build:pages
+```
+
+That builds `client/dist` with `VITE_OFFLINE=1`: the same rules engine and bots run in the page, and the game is saved in the browser so a reload picks it back up. On Cloudflare Pages, set the build command to `npm run build:pages`, the output folder to `client/dist`, and `NODE_VERSION` to `22`.
+
+The Node server is still what `npm run dev` uses, and it is the start of online play with other people.
+
 ## How it's built
 
 - `shared`: the rules engine and bots, in plain TypeScript. Client and server both use it, so the rules live in one place.
 - `server`: Node, Express and Socket.IO. It owns every game, checks every move with the engine, runs the bots, and sends each player only their own cards.
-- `client`: React for the menus and buttons, PixiJS (`@pixi/react`) for the table and cards. Built as a PWA with `vite-plugin-pwa`.
+- `client`: React for the menus and buttons, PixiJS (`@pixi/react`) for the table and cards. Built as a PWA with `vite-plugin-pwa`. It talks to a game through one small interface ([connection.ts](client/src/connection.ts)): the server over Socket.IO, or [a game run in the browser](client/src/localConnection.ts).
 - `cypress`: end-to-end tests that play the real game.
 
 ## Checks

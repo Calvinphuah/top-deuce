@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [
     react(),
-    // Makes the game installable. The app's files are cached; the game itself still needs the server.
+    // Makes the game installable. Built with VITE_OFFLINE=1 it then plays with no connection at all.
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],

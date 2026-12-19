@@ -7,46 +7,35 @@ import {
   type CardId,
   type PlayerView,
 } from '@big-two/shared'
-import { REPLY_TIMEOUT_MS, request, socket } from './socket'
+import type { GameConnection } from './connection'
+import { localConnection } from './localConnection'
+import { socketConnection } from './socket'
 
-const GAME_ID_KEY = 'bigTwo.gameId'
 /** How long an error stays on screen before it clears itself. */
 const ERROR_MS = 3500
 
-const withTimeout = () => socket.timeout(REPLY_TIMEOUT_MS)
+/**
+ * Where the game runs, chosen when the app is built: on the server by default, or inside the
+ * browser for a static host such as Cloudflare Pages (VITE_OFFLINE=1).
+ */
+const connection: GameConnection =
+  import.meta.env.VITE_OFFLINE === '1' ? localConnection() : socketConnection()
 
-/** Connects the UI to the server: the latest game view, the selected cards, and the moves. */
+/** Connects the UI to the game: the latest view, the selected cards, and the moves. */
 export function useGame() {
   const [view, setView] = useState<PlayerView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<CardId[]>([])
   const [botLevel, setBotLevel] = useState<BotLevel>('easy')
 
-  useEffect(() => {
-    function onState(next: PlayerView) {
-      setView(next)
-      sessionStorage.setItem(GAME_ID_KEY, next.gameId)
-    }
-
-    // After a page reload or a lost connection, pick the same game back up.
-    async function onConnect() {
-      const gameId = sessionStorage.getItem(GAME_ID_KEY)
-      if (!gameId || socket.recovered) return
-      const result = await request(() => withTimeout().emitWithAck('game:join', { gameId }))
-      if (result.ok) return
-      sessionStorage.removeItem(GAME_ID_KEY)
-      setView(null)
-      setError('That game has ended. Start a new game.')
-    }
-
-    socket.on('game:state', onState)
-    socket.on('connect', onConnect)
-    if (socket.connected) void onConnect()
-    return () => {
-      socket.off('game:state', onState)
-      socket.off('connect', onConnect)
-    }
-  }, [])
+  useEffect(
+    () =>
+      connection.subscribe(setView, () => {
+        setView(null)
+        setError('That game has ended. Start a new game.')
+      }),
+    [],
+  )
 
   // An error is a passing note, not a state: it clears itself after a moment.
   useEffect(() => {
@@ -79,19 +68,16 @@ export function useGame() {
   }
 
   async function play() {
-    const result = await request(() =>
-      withTimeout().emitWithAck('game:play', { cardIds: selected }),
-    )
-    if (showResult(result)) setSelectedIds([])
+    if (showResult(await connection.play(selected))) setSelectedIds([])
   }
 
   async function pass() {
-    showResult(await request(() => withTimeout().emitWithAck('game:pass')))
+    showResult(await connection.pass())
   }
 
   async function newGame(seed?: number) {
     setSelectedIds([])
-    showResult(await request(() => withTimeout().emitWithAck('game:new', { botLevel, seed })))
+    showResult(await connection.newGame(botLevel, seed))
   }
 
   return {

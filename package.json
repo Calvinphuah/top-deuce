@@ -16,7 +16,8 @@
     "dev:e2e": "ALLOW_SEED=1 BOT_DELAY_MS=150 npm run dev",
     "e2e": "start-server-and-test dev:e2e 'http-get://localhost:3011/health|http://localhost:5174' 'cypress run'",
     "e2e:open": "start-server-and-test dev:e2e 'http-get://localhost:3011/health|http://localhost:5174' 'cypress open'",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:pages": "VITE_OFFLINE=1 npm run build -w client"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

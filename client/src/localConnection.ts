@@ -37,6 +37,10 @@ function loadGame(storage: SimpleStorage): GameState | null {
 /** A random seed for the deal. Not secret here: the whole game already lives in this browser. */
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 2 ** 31
 
+/** A game id. Not crypto.randomUUID: browsers hide it on plain http pages, which broke Deal. */
+const randomId = () =>
+  Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join('-')
+
 /**
  * Runs the whole game in the browser, with no server: the same rules engine and bots the
  * server uses. The game is saved after every move, so a reload picks it back up.
@@ -93,7 +97,7 @@ export function localConnection({
       }
     },
     newGame(botLevel, seed) {
-      save(newGame(crypto.randomUUID(), seed ?? randomSeed(), botLevel))
+      save(newGame(randomId(), seed ?? randomSeed(), botLevel))
       return Promise.resolve(OK)
     },
     play: (cardIds) => move({ type: 'play', cards: cardIds }),

@@ -25,7 +25,7 @@ Big Two (Cho Dai Di) in the browser: you against three bots. Get rid of all your
   - Straights: A-2-3-4-5 is the lowest, then 2-3-4-5-6, up to 10-J-Q-K-A. J-Q-K-A-2 is not a straight.
   - Straights and straight flushes compare by number first, then suit. Flushes compare by suit first.
   - Full houses and four of a kinds compare by the 3 or 4 matching cards.
-- **Score.** Losers lose 1 point per card left, ×2 at 10–12 cards, ×3 at 13. Totals add up over the rounds you play.
+- **Score.** Losers lose 1 point per card left, ×2 at 10–12 cards, ×3 at 13, and the winner gains all of it. Totals add up over the rounds you play.
 
 Press **?** in the game for the same rules.
 

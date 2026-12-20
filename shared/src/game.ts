@@ -194,14 +194,16 @@ export function suggestPlay(
   return options[0]?.cards.map(cardId) ?? null
 }
 
+/** Losers pay for the cards they hold; the winner collects everything they pay. */
 export function scores(state: GameState): number[] {
-  return state.seats.map((seat) => {
+  const penalties = state.seats.map((seat) => {
     const left = seat.hand.length
-    if (left === 0) return 0
-    if (left >= 13) return -left * 3
-    if (left >= 10) return -left * 2
-    return -left
+    if (left >= 13) return left * 3
+    if (left >= 10) return left * 2
+    return left
   })
+  const pot = penalties.reduce((sum, penalty) => sum + penalty, 0)
+  return penalties.map((penalty, seat) => (seat === state.winner ? pot : -penalty))
 }
 
 export function viewFor(state: GameState, seat: number): PlayerView {

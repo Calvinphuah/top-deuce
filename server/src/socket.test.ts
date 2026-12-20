@@ -148,7 +148,7 @@ describe('game socket', () => {
     await waitFor(() => last().winner === 0)
     await new Promise((r) => setTimeout(r, 50))
     expect(states).toHaveLength(2)
-    expect(last().scores).toEqual([0, -2, -2, -2])
+    expect(last().scores).toEqual([6, -2, -2, -2])
   })
 
   it('uses a chosen seed only when seeds are allowed', async () => {

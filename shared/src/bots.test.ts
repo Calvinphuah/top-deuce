@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseCard } from './cards'
-import { chooseMove } from './bots'
+import { chooseHardRules, chooseMove } from './bots'
 import { applyMove, newGame, type BotLevel, type GameState } from './game'
 
 const cards = (ids: string) => ids.split(' ').map(parseCard)
@@ -54,14 +54,14 @@ const SINGLE_5D = 5 * 4
 const SINGLE_10D = 10 * 4
 
 /** Plays a whole game with a bot in every seat; `levels` gives each seat's level in order. */
-function playBotOnlyGame(seed: number, levels: BotLevel[]): GameState {
+function playBotOnlyGame(seed: number, levels: BotLevel[], choose = chooseMove): GameState {
   let state = newGame(`sim-${seed}`, seed, levels[0]!)
   state = {
     ...state,
     seats: state.seats.map((seat, index) => ({ ...seat, isBot: true, level: levels[index]! })),
   }
   for (let step = 0; step < 500 && state.winner === null; step++) {
-    const result = applyMove(state, state.turn, chooseMove(state, state.turn))
+    const result = applyMove(state, state.turn, choose(state, state.turn))
     if (!result.ok) throw new Error(`Bot made an illegal move: ${result.error}`)
     state = result.state
   }
@@ -69,11 +69,20 @@ function playBotOnlyGame(seed: number, levels: BotLevel[]): GameState {
 }
 
 describe('chooseMove', () => {
-  it.each(['normal', 'hard'] as const)(
-    'lets %s bots finish 50 games with only legal moves',
-    (level) => {
-      for (let seed = 1; seed <= 50; seed++) {
-        expect(playBotOnlyGame(seed, [level, level, level, level]).winner).not.toBeNull()
+  it('lets normal bots finish 50 games with only legal moves', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      expect(playBotOnlyGame(seed, ['normal', 'normal', 'normal', 'normal']).winner).not.toBeNull()
+    }
+  })
+
+  it(
+    'lets hard bots finish 3 games with only legal moves, simulation included',
+    {
+      timeout: 30_000,
+    },
+    () => {
+      for (let seed = 1; seed <= 3; seed++) {
+        expect(playBotOnlyGame(seed, ['hard', 'hard', 'hard', 'hard']).winner).not.toBeNull()
       }
     },
   )
@@ -109,31 +118,43 @@ describe('chooseMove', () => {
     expect(move.type).toBe('play')
   })
 
-  describe('hard', () => {
+  describe('hard rules', () => {
     it('leads a card nobody can beat when only one play would be left', () => {
-      expect(chooseMove(asHard(leading('15S 4D')), 1)).toEqual({ type: 'play', cards: ['15S'] })
+      expect(chooseHardRules(asHard(leading('15S 4D')), 1)).toEqual({
+        type: 'play',
+        cards: ['15S'],
+      })
     })
 
     it('leads a planned straight whole', () => {
-      const move = chooseMove(asHard(leading('3D 4C 5H 6S 7D 9C 9H 12S')), 1)
+      const move = chooseHardRules(asHard(leading('3D 4C 5H 6S 7D 9C 9H 12S')), 1)
       expect(move).toEqual({ type: 'play', cards: ['3D', '4C', '5H', '6S', '7D'] })
     })
 
     it('avoids leading a pair when an opponent has two cards left', () => {
-      const move = chooseMove(asHard(leading('4D 9C 9H 12S', 2)), 1)
+      const move = chooseHardRules(asHard(leading('4D 9C 9H 12S', 2)), 1)
       expect(move).toEqual({ type: 'play', cards: ['4D'] })
     })
 
     it('beats a single without breaking its straight', () => {
       const state = asHard(withKey(followingSingle('5D', '3D 4C 5H 6S 7D 13S'), SINGLE_5D))
-      expect(chooseMove(state, 1)).toEqual({ type: 'play', cards: ['13S'] })
+      expect(chooseHardRules(state, 1)).toEqual({ type: 'play', cards: ['13S'] })
+    })
+
+    it('lets hard bots finish 50 games with only legal moves', () => {
+      for (let seed = 1; seed <= 50; seed++) {
+        const levels: BotLevel[] = ['hard', 'hard', 'hard', 'hard']
+        expect(playBotOnlyGame(seed, levels, chooseHardRules).winner).not.toBeNull()
+      }
     })
 
     it('wins more games than normal bots at the same table', () => {
       const games = 200
       let hardWins = 0
+      const choose = (state: GameState, seat: number) =>
+        state.seats[seat]!.level === 'hard' ? chooseHardRules(state, seat) : chooseMove(state, seat)
       for (let seed = 1; seed <= games; seed++) {
-        const winner = playBotOnlyGame(seed, ['normal', 'hard', 'normal', 'hard']).winner
+        const winner = playBotOnlyGame(seed, ['normal', 'hard', 'normal', 'hard'], choose).winner
         if (winner === 1 || winner === 3) hardWins++
       }
       expect(hardWins / games).toBeGreaterThan(0.7)

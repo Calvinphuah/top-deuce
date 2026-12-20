@@ -2,10 +2,13 @@ import { cardValue, parseCard, type Card } from './cards'
 import { beats, classify, type Combo } from './combos'
 import { legalMoves, subsets, type GameState, type Move } from './game'
 import { createPlanner } from './handPlan'
+import { bestBySimulation } from './simulate'
 
 const TWO = 15
 /** An opponent with this many cards or fewer could win soon, so the bot stops saving cards. */
 const DANGER_CARD_COUNT = 3
+/** Hard plays games out once someone is this close to winning; earlier it is too slow. */
+const SIMULATE_CARD_COUNT = 6
 /** Checking every 5-card combo the others could hold is too slow until few cards are left. */
 const MAX_UNSEEN_FOR_FIVE = 15
 
@@ -136,11 +139,19 @@ function followHard(
   return [...cheap].sort(byKey)[0]!.move
 }
 
+/** Hard's rules without simulation: fast enough to play every seat in a play-out. */
+export function chooseHardRules(state: GameState, seat: number): Move {
+  return chooseHard(state, seat, playOptions(state, seat), state.lastPlay === null)
+}
+
+/** Near the end, Hard checks its rules against play-outs of guessed deals. */
+function chooseHardWithSimulation(state: GameState, seat: number): Move {
+  const closeToEnd = state.seats.some((other) => other.hand.length <= SIMULATE_CARD_COUNT)
+  return closeToEnd ? bestBySimulation(state, seat, chooseHardRules) : chooseHardRules(state, seat)
+}
+
 /** Saved games may still hold the old 'easy' level, so anything but 'hard' plays as normal. */
 export function chooseMove(state: GameState, seat: number): Move {
-  const options = playOptions(state, seat)
-  const leading = state.lastPlay === null
-  return state.seats[seat]!.level === 'hard'
-    ? chooseHard(state, seat, options, leading)
-    : chooseNormal(state, seat, options, leading)
+  if (state.seats[seat]!.level === 'hard') return chooseHardWithSimulation(state, seat)
+  return chooseNormal(state, seat, playOptions(state, seat), state.lastPlay === null)
 }

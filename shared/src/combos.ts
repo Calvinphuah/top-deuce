@@ -53,12 +53,24 @@ function straightKey(cards: Card[]): number | null {
   return index * 4 + suitIndex(top.suit)
 }
 
+/** Lays a straight out low to high, so A-2-3-4-5 shows the A and 2 first. */
+function straightOrder(cards: Card[], key: number): Card[] {
+  const ranks = STRAIGHTS[Math.floor(key / 4)]!
+  return [...cards].sort((a, b) => ranks.indexOf(a.rank) - ranks.indexOf(b.rank))
+}
+
 function classifyFive(cards: Card[]): Combo | null {
   const isFlush = cards.every((card) => card.suit === cards[0]!.suit)
   const straight = straightKey(cards)
-  const make = (kind: ComboKind, key: number): Combo => ({ kind, cards, size: 5, key })
+  const make = (kind: ComboKind, key: number, ordered = cards): Combo => ({
+    kind,
+    cards: ordered,
+    size: 5,
+    key,
+  })
 
-  if (isFlush && straight !== null) return make('straightFlush', straight)
+  if (isFlush && straight !== null)
+    return make('straightFlush', straight, straightOrder(cards, straight))
 
   const counts = [...rankCounts(cards).entries()]
   const rankWithCount = (count: number) => counts.find(([, n]) => n === count)?.[0]
@@ -71,7 +83,7 @@ function classifyFive(cards: Card[]): Combo | null {
     const top = topCard(cards)
     return make('flush', suitIndex(top.suit) * 100 + cardValue(top))
   }
-  if (straight !== null) return make('straight', straight)
+  if (straight !== null) return make('straight', straight, straightOrder(cards, straight))
   return null
 }
 

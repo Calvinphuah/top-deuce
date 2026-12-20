@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCard } from './cards'
+import { cardId, parseCard } from './cards'
 import { beats, classify, type Combo } from './combos'
 
 const cards = (ids: string) => ids.split(' ').map(parseCard)
@@ -27,6 +27,11 @@ describe('classify', () => {
   it('accepts A-2-3-4-5 and 2-3-4-5-6 as straights', () => {
     expect(combo('14D 15C 3H 4S 5D').kind).toBe('straight')
     expect(combo('15C 3H 4S 5D 6D').kind).toBe('straight')
+  })
+
+  it('lays low straights out from the A or 2', () => {
+    expect(combo('3H 4S 5D 14D 15C').cards.map(cardId)).toEqual(['14D', '15C', '3H', '4S', '5D'])
+    expect(combo('3H 4H 5H 6H 15H').cards.map(cardId)).toEqual(['15H', '3H', '4H', '5H', '6H'])
   })
 
   it('finds a flush, full house, four of a kind and straight flush', () => {

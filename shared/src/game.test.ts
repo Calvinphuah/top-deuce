@@ -20,7 +20,7 @@ function stateWith(hands: string[], overrides: Partial<GameState> = {}): GameSta
     seats: hands.map((hand, seat) => ({
       name: seat === 0 ? 'You' : `Bot ${seat}`,
       isBot: seat !== 0,
-      level: seat === 0 ? null : 'easy',
+      level: seat === 0 ? null : 'normal',
       hand: cards(hand),
     })),
     turn: 0,
@@ -44,7 +44,7 @@ function mustApply(state: GameState, seat: number, move: Move): GameState {
 }
 
 describe('newGame', () => {
-  const game = newGame('g1', 7, 'easy')
+  const game = newGame('g1', 7, 'normal')
 
   it('deals 13 different cards to each of 4 seats', () => {
     const all = game.seats.flatMap((seat) => seat.hand.map(cardId))
@@ -158,7 +158,7 @@ describe('legalMoves', () => {
   })
 
   it('only offers moves that applyMove accepts', () => {
-    const game = newGame('g2', 11, 'easy')
+    const game = newGame('g2', 11, 'normal')
     for (const move of legalMoves(game, game.turn)) {
       expect(applyMove(game, game.turn, move).ok).toBe(true)
     }
@@ -185,7 +185,7 @@ describe('viewFor', () => {
   it('includes scores only once someone has won', () => {
     expect(viewFor(stateWith(['3D', '5D', '6D', '7D']), 0).scores).toBeNull()
     const won = mustApply(stateWith(['3D', '5D', '6D', '7D']), 0, play('3D'))
-    expect(viewFor(won, 0).scores).toEqual([0, -1, -1, -1])
+    expect(viewFor(won, 0).scores).toEqual([3, -1, -1, -1])
   })
 })
 
@@ -242,10 +242,10 @@ describe('suggestPlay', () => {
 })
 
 describe('scores', () => {
-  it('charges 1 per card, double at 10 or more, triple at 13', () => {
+  it('charges 1 per card, double at 10 or more, triple at 13, and pays it all to the winner', () => {
     const ten = '3D 4D 5D 6D 7D 8D 9D 10D 11D 12D'
     const thirteen = '3S 4S 5S 6S 7S 8S 9S 10S 11S 12S 13S 14S 15S'
     const state = stateWith(['', '3C 4C 5C', ten, thirteen], { winner: 0 })
-    expect(scores(state)).toEqual([0, -3, -20, -39])
+    expect(scores(state)).toEqual([62, -3, -20, -39])
   })
 })

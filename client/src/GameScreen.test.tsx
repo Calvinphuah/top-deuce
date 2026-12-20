@@ -39,7 +39,7 @@ function renderScreen(props: Partial<GameScreenProps> = {}) {
       canPlay={false}
       muted={false}
       totals={null}
-      botLevel="easy"
+      botLevel="normal"
       table={null}
       handTools={null}
       {...handlers}
@@ -125,20 +125,21 @@ describe('GameScreen', () => {
       { seat: 3, name: 'Ling', cardCount: 13 },
     ]
     renderScreen({
-      view: view({ winner: 2, turn: 2, scores: [-2, -1, 0, -39], others }),
-      totals: [-7, -1, -4, -39],
+      view: view({ winner: 2, turn: 2, scores: [-2, -1, 42, -39], others }),
+      totals: [-7, -1, 38, -39],
     })
     const result = screen.getByRole('region', { name: 'Result' })
     expect(result).toHaveTextContent('Jun wins!')
     expect(screen.getAllByRole('button', { name: 'Play again' })).toHaveLength(1)
     expect(screen.getByRole('row', { name: 'You 2 -2 -7' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Jun 0 42 38' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: 'Ling 13 -39 -39' })).toBeInTheDocument()
   })
 
   it('starts a new game at the chosen level', async () => {
     const { onNewGame, onBotLevelChange } = renderScreen()
-    await userEvent.click(screen.getByRole('radio', { name: 'Normal' }))
-    expect(onBotLevelChange).toHaveBeenCalledWith('normal')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hard' }))
+    expect(onBotLevelChange).toHaveBeenCalledWith('hard')
     await userEvent.click(screen.getByRole('button', { name: 'New game' }))
     expect(onNewGame).toHaveBeenCalledOnce()
   })

@@ -67,7 +67,7 @@ function riggedGame(hands: string[]): GameState {
     seats: hands.map((hand, seat) => ({
       name: seat === 0 ? 'You' : `Bot ${seat}`,
       isBot: seat !== 0,
-      level: seat === 0 ? null : 'easy',
+      level: seat === 0 ? null : 'normal',
       hand: hand.split(' ').map(parseCard),
     })),
     turn: 0,
@@ -82,7 +82,7 @@ function riggedGame(hands: string[]): GameState {
 
 describe('game socket', () => {
   it('deals a new game and sends the human a 13-card hand', async () => {
-    expect(await client.emitWithAck('game:new', { botLevel: 'easy', seed: 7 })).toEqual({
+    expect(await client.emitWithAck('game:new', { botLevel: 'normal', seed: 7 })).toEqual({
       ok: true,
     })
     await waitFor(() => states.length > 0)
@@ -126,7 +126,7 @@ describe('game socket', () => {
   })
 
   it('rejoins a game by id and sends its current state', async () => {
-    await client.emitWithAck('game:new', { botLevel: 'easy', seed: 7 })
+    await client.emitWithAck('game:new', { botLevel: 'normal', seed: 7 })
     await waitFor(() => states.length > 0)
     const gameId = states[0]!.gameId
     expect(await join(gameId)).toEqual({ ok: true })
@@ -148,14 +148,14 @@ describe('game socket', () => {
     await waitFor(() => last().winner === 0)
     await new Promise((r) => setTimeout(r, 50))
     expect(states).toHaveLength(2)
-    expect(last().scores).toEqual([0, -2, -2, -2])
+    expect(last().scores).toEqual([6, -2, -2, -2])
   })
 
   it('uses a chosen seed only when seeds are allowed', async () => {
     // The first state of a game we haven't seen yet is its fresh deal.
     const handFor = async () => {
       const seen = new Set(states.map((view) => view.gameId))
-      await client.emitWithAck('game:new', { botLevel: 'easy', seed: 7 })
+      await client.emitWithAck('game:new', { botLevel: 'normal', seed: 7 })
       await waitFor(() => states.some((view) => !seen.has(view.gameId)))
       return states.find((view) => !seen.has(view.gameId))!.hand
     }
@@ -174,25 +174,25 @@ describe('game socket', () => {
     await client.emitWithAck('game:play', { cardIds: ['3D'] })
     await waitFor(() => logError.mock.calls.length > 0)
     expect(await client.emitWithAck('game:pass')).toEqual({ ok: false, error: 'Game not found' })
-    expect(await client.emitWithAck('game:new', { botLevel: 'easy' })).toEqual({ ok: true })
+    expect(await client.emitWithAck('game:new', { botLevel: 'normal' })).toEqual({ ok: true })
     logError.mockRestore()
   })
 
   it('deletes your previous game when you start a new one', async () => {
-    await client.emitWithAck('game:new', { botLevel: 'easy' })
+    await client.emitWithAck('game:new', { botLevel: 'normal' })
     await waitFor(() => states.length > 0)
     const firstGameId = states[0]!.gameId
 
-    await client.emitWithAck('game:new', { botLevel: 'easy' })
+    await client.emitWithAck('game:new', { botLevel: 'normal' })
     expect(server.games.get(firstGameId)).toBeUndefined()
   })
 
   it('refuses new games when the server is full', async () => {
     await start({ maxGames: 1 })
-    await client.emitWithAck('game:new', { botLevel: 'easy' })
+    await client.emitWithAck('game:new', { botLevel: 'normal' })
     const other = await connectClient()
     extraClients.push(other)
-    expect(await other.emitWithAck('game:new', { botLevel: 'easy' })).toEqual({
+    expect(await other.emitWithAck('game:new', { botLevel: 'normal' })).toEqual({
       ok: false,
       error: 'The server is full. Try again in a few minutes.',
     })
@@ -208,7 +208,7 @@ describe('game socket', () => {
 
   it('deletes a game once nobody has been in it for a while', async () => {
     await start({ emptyGameTtlMs: 10 })
-    await client.emitWithAck('game:new', { botLevel: 'easy' })
+    await client.emitWithAck('game:new', { botLevel: 'normal' })
     await waitFor(() => states.length > 0)
     const gameId = states[0]!.gameId
 

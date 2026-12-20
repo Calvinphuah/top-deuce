@@ -26,7 +26,7 @@ export function useGame() {
   const [view, setView] = useState<PlayerView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<CardId[]>([])
-  const [botLevel, setBotLevel] = useState<BotLevel>('easy')
+  const [botLevel, setBotLevel] = useState<BotLevel>('normal')
 
   useEffect(
     () =>

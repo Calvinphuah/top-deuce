@@ -17,7 +17,7 @@ import {
 import { GameStore } from './games'
 
 const HUMAN_SEAT = 0
-const BOT_LEVELS: BotLevel[] = ['easy', 'normal']
+const BOT_LEVELS: BotLevel[] = ['normal', 'hard']
 const OK: AckResult = { ok: true }
 const RECOVERY_WINDOW_MS = 2 * 60 * 1000
 
@@ -137,7 +137,7 @@ export function createServer(partialOptions: Partial<ServerOptions> & { botDelay
       if (games.size >= options.maxGames) {
         return safeAck(ack)({ ok: false, error: 'The server is full. Try again in a few minutes.' })
       }
-      const botLevel = BOT_LEVELS.includes(payload?.botLevel) ? payload.botLevel : 'easy'
+      const botLevel = BOT_LEVELS.includes(payload?.botLevel) ? payload.botLevel : 'normal'
       const useSeed = options.allowSeed && Number.isInteger(payload?.seed)
       const state = newGame(randomUUID(), useSeed ? payload.seed! : randomInt(2 ** 31), botLevel)
       games.set(state)

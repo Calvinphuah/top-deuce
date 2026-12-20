@@ -19,7 +19,7 @@ const RULES: { title: string; text: string }[] = [
   { title: 'Clearing the table', text: 'When everyone else passes, you lead with anything.' },
   {
     title: 'Scoring',
-    text: 'You lose 1 point per card left. Double with 10 or more left, triple with all 13.',
+    text: 'You lose 1 point per card left. Double with 10 or more left, triple with all 13. The winner gets every point the others lose.',
   },
 ]
 

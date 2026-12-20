@@ -34,7 +34,10 @@ describe('localConnection', () => {
     vi.useFakeTimers()
     storage = memoryStorage()
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   it('deals 13 cards to you when a game starts', async () => {
     const connection = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
@@ -42,6 +45,16 @@ describe('localConnection', () => {
     expect(await connection.newGame('easy')).toEqual({ ok: true })
     expect(game.latest().hand).toHaveLength(13)
     expect(game.latest().seat).toBe(0)
+  })
+
+  it('deals on a plain http page, where the browser hides crypto.randomUUID', async () => {
+    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+      throw new TypeError('crypto.randomUUID is not a function')
+    })
+    const connection = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
+    const game = listen(connection)
+    expect(await connection.newGame('easy')).toEqual({ ok: true })
+    expect(game.latest().hand).toHaveLength(13)
   })
 
   it('lets the bots play, one at a time, until it is your turn', async () => {

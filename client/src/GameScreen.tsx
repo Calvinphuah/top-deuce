@@ -25,8 +25,8 @@ export interface GameScreenProps {
 }
 
 const BOT_LEVELS: { value: BotLevel; label: string }[] = [
-  { value: 'easy', label: 'Easy' },
   { value: 'normal', label: 'Normal' },
+  { value: 'hard', label: 'Hard' },
 ]
 
 /** The name as a drawn mark: a red 2 on a card, the highest card in the game. */

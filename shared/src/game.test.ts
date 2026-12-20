@@ -20,7 +20,7 @@ function stateWith(hands: string[], overrides: Partial<GameState> = {}): GameSta
     seats: hands.map((hand, seat) => ({
       name: seat === 0 ? 'You' : `Bot ${seat}`,
       isBot: seat !== 0,
-      level: seat === 0 ? null : 'easy',
+      level: seat === 0 ? null : 'normal',
       hand: cards(hand),
     })),
     turn: 0,
@@ -44,7 +44,7 @@ function mustApply(state: GameState, seat: number, move: Move): GameState {
 }
 
 describe('newGame', () => {
-  const game = newGame('g1', 7, 'easy')
+  const game = newGame('g1', 7, 'normal')
 
   it('deals 13 different cards to each of 4 seats', () => {
     const all = game.seats.flatMap((seat) => seat.hand.map(cardId))
@@ -158,7 +158,7 @@ describe('legalMoves', () => {
   })
 
   it('only offers moves that applyMove accepts', () => {
-    const game = newGame('g2', 11, 'easy')
+    const game = newGame('g2', 11, 'normal')
     for (const move of legalMoves(game, game.turn)) {
       expect(applyMove(game, game.turn, move).ok).toBe(true)
     }

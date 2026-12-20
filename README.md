@@ -29,7 +29,7 @@ Big Two (Cho Dai Di) in the browser: you against three bots. Get rid of all your
 
 Press **?** in the game for the same rules.
 
-**Your hand.** Tap a card to pick it; press and drag to move it. The Sort button switches between by rank, by suit and your own order, so sorting never loses the order you made. **Hint** picks the lowest play that is allowed. Bots come in two levels: Easy and Normal.
+**Your hand.** Tap a card to pick it; press and drag to move it. The Sort button switches between by rank, by suit and your own order, so sorting never loses the order you made. **Hint** picks the lowest play that is allowed. Bots come in two levels: Normal and Hard. Hard bots plan their whole hand, count cards and look for a sure win.
 
 ## Running it locally
 

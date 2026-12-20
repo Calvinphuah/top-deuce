@@ -39,7 +39,7 @@ function renderScreen(props: Partial<GameScreenProps> = {}) {
       canPlay={false}
       muted={false}
       totals={null}
-      botLevel="easy"
+      botLevel="normal"
       table={null}
       handTools={null}
       {...handlers}
@@ -137,8 +137,8 @@ describe('GameScreen', () => {
 
   it('starts a new game at the chosen level', async () => {
     const { onNewGame, onBotLevelChange } = renderScreen()
-    await userEvent.click(screen.getByRole('radio', { name: 'Normal' }))
-    expect(onBotLevelChange).toHaveBeenCalledWith('normal')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hard' }))
+    expect(onBotLevelChange).toHaveBeenCalledWith('hard')
     await userEvent.click(screen.getByRole('button', { name: 'New game' }))
     expect(onNewGame).toHaveBeenCalledOnce()
   })

@@ -16,7 +16,7 @@ function memoryStorage(): SimpleStorage {
 /** A seed whose deal gives the 3 of diamonds to `seat`, so a test knows who opens. */
 function seedWhereSeatOpens(seat: number): number {
   for (let seed = 1; ; seed++) {
-    if (newGame('probe', seed, 'easy').turn === seat) return seed
+    if (newGame('probe', seed, 'normal').turn === seat) return seed
   }
 }
 
@@ -39,7 +39,7 @@ describe('localConnection', () => {
   it('deals 13 cards to you when a game starts', async () => {
     const connection = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
     const game = listen(connection)
-    expect(await connection.newGame('easy')).toEqual({ ok: true })
+    expect(await connection.newGame('normal')).toEqual({ ok: true })
     expect(game.latest().hand).toHaveLength(13)
     expect(game.latest().seat).toBe(0)
   })
@@ -47,7 +47,7 @@ describe('localConnection', () => {
   it('lets the bots play, one at a time, until it is your turn', async () => {
     const connection = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
     const game = listen(connection)
-    await connection.newGame('easy', seedWhereSeatOpens(1))
+    await connection.newGame('normal', seedWhereSeatOpens(1))
     expect(game.latest().turn).toBe(1)
 
     vi.advanceTimersByTime(BOT_DELAY_MS - 1)
@@ -61,7 +61,7 @@ describe('localConnection', () => {
   it('refuses a move the rules do not allow, and keeps the game as it was', async () => {
     const connection = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
     const game = listen(connection)
-    await connection.newGame('easy', seedWhereSeatOpens(0))
+    await connection.newGame('normal', seedWhereSeatOpens(0))
     const before = game.views.length
     const notThree = game.latest().hand.find((card) => cardId(card) !== '3D')!
 
@@ -75,7 +75,7 @@ describe('localConnection', () => {
   it('plays your cards and sends the new table', async () => {
     const connection = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
     const game = listen(connection)
-    await connection.newGame('easy', seedWhereSeatOpens(0))
+    await connection.newGame('normal', seedWhereSeatOpens(0))
 
     expect(await connection.play(['3D'])).toEqual({ ok: true })
     expect(game.latest().hand).toHaveLength(12)
@@ -85,7 +85,7 @@ describe('localConnection', () => {
   it('picks a saved game back up after the page reloads', async () => {
     const first = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
     const before = listen(first)
-    await first.newGame('easy', seedWhereSeatOpens(0))
+    await first.newGame('normal', seedWhereSeatOpens(0))
     await first.play(['3D'])
     before.stop()
 
@@ -97,7 +97,7 @@ describe('localConnection', () => {
   it('stops the bots when nobody is listening', async () => {
     const connection = localConnection({ storage, botDelayMs: BOT_DELAY_MS })
     const game = listen(connection)
-    await connection.newGame('easy', seedWhereSeatOpens(1))
+    await connection.newGame('normal', seedWhereSeatOpens(1))
     game.stop()
     vi.advanceTimersByTime(BOT_DELAY_MS * 10)
     expect(game.latest().lastPlay).toBeNull()
